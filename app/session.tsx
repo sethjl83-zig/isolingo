@@ -3,7 +3,7 @@
  * Infinite study loop: generates cards, delivers them, updates repetition state.
  */
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { View, Text, Image, StyleSheet, ActivityIndicator, Dimensions, Modal, Pressable, ScrollView, TouchableOpacity, BackHandler, Keyboard, PixelRatio } from 'react-native';
+import { View, Text, Image, StyleSheet, ActivityIndicator, Dimensions, Modal, Pressable, ScrollView, TouchableOpacity, BackHandler, Keyboard, PixelRatio, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import Animated, {
@@ -52,7 +52,6 @@ import { updateWordStats } from '@/src/types/stats';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 const DECK_SIZE_STEPS = [10, 15, 20, 25] as const;
 const checkIcon = require('@/assets/images/lists/check-white.png');
 
@@ -151,6 +150,24 @@ function wordCountLabel(count: number, capital = false): string {
   return capital ? word.charAt(0).toUpperCase() + word.slice(1) : word;
 }
 
+/** Center the sheet, then raise it by 6% of the screen. Keep 16 points above and below. */
+function useRaisedSheet(windowHeight: number) {
+  const [sheetHeight, setSheetHeight] = useState(0);
+  const onSheetLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    setSheetHeight(current => (current === next ? current : next));
+  }, []);
+  const lift = windowHeight * 0.06;
+  const room = sheetHeight > 0
+    ? Math.max(0, (windowHeight - sheetHeight) / 2 - 16)
+    : lift;
+  return {
+    onSheetLayout,
+    shift: Math.min(lift, room) * 2,
+    maxHeight: Math.max(0, windowHeight - 32),
+  };
+}
+
 function DeckOptionsSheet({
   deckLength,
   sizes,
@@ -188,6 +205,9 @@ function DeckOptionsSheet({
   selectedCountRef.current = selectedIds.size;
   discardActionRef.current = discardAction;
 
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetPlace = useRaisedSheet(windowHeight);
+  const discardPlace = useRaisedSheet(windowHeight);
   const fontScale = PixelRatio.getFontScale();
   const shrinkRowHeight = Math.max(44, 22 * fontScale + 2 + 16 * fontScale);
   const shrinkListHeight = shrinkRowHeight * 5 + 8 * 4;
@@ -252,14 +272,22 @@ function DeckOptionsSheet({
   if (shrinkSize !== null) {
     return (
       <>
-      <Pressable style={styles.shrinkScrim} onPress={() => requestLeave('close')}>
-        <Pressable style={[styles.dialogSheet, styles.shrinkSheet]} onPress={() => {}}>
+      <Pressable style={styles.deckOptionsScrim} onPress={() => requestLeave('close')}>
+        <Pressable
+          style={[
+            styles.dialogSheet,
+            styles.shrinkSheet,
+            { marginBottom: sheetPlace.shift, maxHeight: sheetPlace.maxHeight },
+          ]}
+          onLayout={sheetPlace.onSheetLayout}
+          onPress={() => {}}
+        >
           <Text style={styles.dialogTitle}>Choose Words to Remove</Text>
           <Text style={styles.dialogMessage}>
             {`Remove ${removeCount} words to reach ${shrinkSize}.`}
           </Text>
           <ScrollView
-            style={[styles.shrinkList, { height: shrinkListHeight, maxHeight: shrinkListHeight }]}
+            style={[styles.shrinkList, { maxHeight: shrinkListHeight }]}
             contentContainerStyle={styles.shrinkListContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -328,7 +356,14 @@ function DeckOptionsSheet({
           style={[styles.deckOptionsScrim, styles.discardScrim]}
           onPress={() => setDiscardAction(null)}
         >
-          <Pressable style={styles.dialogSheet} onPress={() => {}}>
+          <Pressable
+            style={[
+              styles.dialogSheet,
+              { marginBottom: discardPlace.shift, maxHeight: discardPlace.maxHeight },
+            ]}
+            onLayout={discardPlace.onSheetLayout}
+            onPress={() => {}}
+          >
             <Text style={styles.dialogTitle}>Discard your selection?</Text>
             <View style={styles.dialogActions}>
               <TouchableOpacity
@@ -357,7 +392,14 @@ function DeckOptionsSheet({
 
   return (
     <Pressable style={styles.deckOptionsScrim} onPress={onDismiss}>
-      <Pressable style={styles.dialogSheet} onPress={() => {}}>
+      <Pressable
+        style={[
+          styles.dialogSheet,
+          { marginBottom: sheetPlace.shift, maxHeight: sheetPlace.maxHeight },
+        ]}
+        onLayout={sheetPlace.onSheetLayout}
+        onPress={() => {}}
+      >
         <Text style={styles.dialogTitle}>Deck Options</Text>
         {showSizes ? (
           <View style={styles.deckOptionsSizes}>
@@ -1601,8 +1643,9 @@ const styles = StyleSheet.create({
     elevation: 20,
     backgroundColor: 'rgba(0,0,0,0.4)',
     alignItems: 'center',
-    paddingTop: 48,
-    paddingBottom: 24,
+    justifyContent: 'center',
+    paddingTop: 16,
+    paddingBottom: 16,
   },
   deckOptionsSizes: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },
   deckOptionsLabel: {
@@ -1643,26 +1686,14 @@ const styles = StyleSheet.create({
   deckSizePillTextOff: { color: '#5E51A4' },
   deckOptionsDisabled: { opacity: 0.4 },
   discardScrim: { zIndex: 21, elevation: 21 },
-  shrinkScrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 20,
-    elevation: 20,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    alignItems: 'center',
-    paddingTop: 12,
-    paddingBottom: 12,
-  },
   shrinkSheet: {
     alignItems: 'stretch',
     gap: 12,
-    maxHeight: SCREEN_HEIGHT - 44,
   },
   shrinkList: {
     alignSelf: 'stretch',
+    flexShrink: 1,
+    minHeight: 0,
   },
   shrinkListContent: { gap: 8 },
   shrinkRow: {

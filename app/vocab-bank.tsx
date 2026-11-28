@@ -398,7 +398,7 @@ export default function VocabBankScreen() {
     <KeyboardAvoidingView
       style={styles.safe}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
+      keyboardVerticalOffset={0}
     >
       <View style={styles.topBar}>
         <View pointerEvents="none" style={styles.titleOverlay}>

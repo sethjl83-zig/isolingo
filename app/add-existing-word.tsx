@@ -219,7 +219,7 @@ export default function AddExistingWordScreen() {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
+        keyboardVerticalOffset={0}
       >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <View>
