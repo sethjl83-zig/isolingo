@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-05: The Body topic figure holds its arms out and stands with a gap between the legs. Culture's icon is #2E9CB0.
 - 2026-12-05: Target-to-English accepts a linked word's own "male [word]" or "female [word]" when the other entry stores the opposite prefix on the plain gloss.
 - 2026-11-28: Deck Options sits just above the center of the screen. On Build Your Own, Add Word, and Vocab Bank, the bottom bar sits on the keyboard.
 - 2026-11-28: Production cards hide a sense label on a single topic list when that topic already makes the label obvious. Build Your Own lists are unchanged.

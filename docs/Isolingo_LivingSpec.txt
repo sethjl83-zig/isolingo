@@ -109,6 +109,7 @@ Study a Topic Screen
 
 Header: "Study a Topic"
 Shows all approved categories plus "Basic Words" (combines basic nouns, basic verbs, basic adjectives, basic adverbs)
+Body's icon is a standing figure in #5DB0FA. The arms angle outward from the shoulders, and the legs stay apart by about 2 points from the crotch to the feet. Culture's icon is #2E9CB0 on a well of #E6F4F7
 Each topic shows its word count for the current language. Topics the user already has are still shown
 Topics with zero words are visible but dimmed and non-tappable
 Tapping one topic continues. There is no multi-select

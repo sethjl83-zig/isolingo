@@ -132,7 +132,7 @@ const VECTOR_TOPIC_ICONS: Record<
   technology: { name: 'laptop', color: '#7A828A', background: '#EFF0F1' },
   objects: { name: 'cube', color: '#8A6246', background: '#F1ECE9' },
   shopping: { name: 'cart', color: '#3E8F5A', background: '#E8F2EB' },
-  culture: { name: 'drama-masks', color: '#4E7A82', background: '#EAEFF0' },
+  culture: { name: 'drama-masks', color: '#2E9CB0', background: '#E6F4F7' },
   leisure: { name: 'party-popper' },
   connectors: { name: 'link-variant', color: '#6F7378', background: '#EEEEEF' },
 };
@@ -149,17 +149,18 @@ const BODY_ARM_L = 10.5;
 const BODY_LEG_L = 12.5;
 const BODY_SHOULDER_DOWN = 2;
 const BODY_SHOULDER_OUT = 3;
-const BODY_LEG_SPREAD = 3;
+const BODY_LEG_SPREAD = 4.8;
 const BODY_LEG_OVERLAP = 1;
-const BODY_H = 31;
-const BODY_W = 20;
+const BODY_TOP = 1;
+const BODY_H = 33;
+const BODY_W = 24;
 // Square pivot. Its center is the shoulder, and the arm hangs from that center,
 // so rotating the pivot turns the arm around its top end.
 const BODY_PIVOT = 24;
 
 function BodyFigure({ color }: { color: string }) {
   const center = BODY_W / 2;
-  const torsoTop = BODY_HEAD + BODY_NECK;
+  const torsoTop = BODY_TOP + BODY_HEAD + BODY_NECK;
   const shoulderY = torsoTop + BODY_SHOULDER_DOWN;
   const legTop = torsoTop + BODY_TORSO_H - BODY_LEG_OVERLAP;
   const armStyle = {
@@ -178,7 +179,7 @@ function BodyFigure({ color }: { color: string }) {
     height: BODY_PIVOT,
     top: shoulderY - BODY_PIVOT / 2,
     left: center + sign * BODY_SHOULDER_OUT - BODY_PIVOT / 2,
-    transform: [{ rotate: sign === -1 ? '-30deg' : '30deg' }],
+    transform: [{ rotate: sign === -1 ? '30deg' : '-30deg' }],
   });
 
   return (
@@ -186,7 +187,7 @@ function BodyFigure({ color }: { color: string }) {
       <View
         style={[
           styles.bodyHead,
-          { backgroundColor: color, left: center - BODY_HEAD / 2 },
+          { backgroundColor: color, top: BODY_TOP, left: center - BODY_HEAD / 2 },
         ]}
       />
       <View
