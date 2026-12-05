@@ -42,10 +42,36 @@ function dedupeEnglishAnswers(answers: string[]): string[] {
 }
 
 /**
+ * This entry's own "male X" or "female X" when the pair splits a plain gloss
+ * from a gendered one: masculine "friend" beside feminine "female friend",
+ * or feminine "turkey" beside masculine "male turkey".
+ * The counterpart's other gloss is not added.
+ */
+function asymmetricOwnGenderedForm(
+  item: VocabItem,
+  counterpart: VocabItem | null,
+): string | null {
+  if (!item.genderedCounterpart || !counterpart) return null;
+  const primary = getPrimaryEnglish(item);
+  const otherPrimary = getPrimaryEnglish(counterpart);
+  if (!primary || !otherPrimary) return null;
+  const otherKey = otherPrimary.toLowerCase();
+  if (item.gender === 'masculine' && otherKey === `female ${primary}`.toLowerCase()) {
+    return `male ${primary}`;
+  }
+  if (item.gender === 'feminine' && otherKey === `male ${primary}`.toLowerCase()) {
+    return `female ${primary}`;
+  }
+  return null;
+}
+
+/**
  * All English glosses accepted for a target-to-native card from the item itself.
  * Gender prefixes in stored glosses are stripped so "male player" accepts "player".
  * For ambiguous gendered pairs (same plain gloss on both entries), also includes
  * the word's own derived gender-prefixed form (e.g. "female doctor" for Ärztin).
+ * When the primaries differ by only a male/female prefix on the counterpart,
+ * this entry's own prefixed form is included too (e.g. "male friend" for amigo).
  */
 export function collectTargetToNativeEnglishGlosses(
   item: VocabItem,
@@ -69,6 +95,11 @@ export function collectTargetToNativeEnglishGlosses(
         .map(plain => `${genderModifier(item.gender!)} ${plain}`),
     );
     answers = dedupeEnglishAnswers([...answers, ...derived]);
+  }
+
+  const asymmetric = asymmetricOwnGenderedForm(item, counterpart);
+  if (asymmetric) {
+    answers = dedupeEnglishAnswers([...answers, asymmetric]);
   }
 
   return answers;
