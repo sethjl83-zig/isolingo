@@ -1,5 +1,5 @@
 import type { VocabItem } from '../types/vocab';
-import type { DeterminerType } from '../types/cards';
+import type { DeterminerType, PossessivePerson } from '../types/cards';
 import {
   findGenderedCounterpart,
   mergeCounterpartEnglishAccepted,
@@ -302,4 +302,169 @@ export function getGermanNounErrorHints(
   }
 
   return hints;
+}
+
+const FRENCH_VOWEL_OR_H = /^[aeiouéèêëàâùûîïôœæh]/i;
+
+function parseTypedArticleNoun(raw: string): { article: string; noun: string } | null {
+  const text = normalizeInput(raw);
+  if (!text) return null;
+  const elided = text.match(/^l['’ʼ]\s*(.*)$/i);
+  if (elided) {
+    const noun = elided[1].trim();
+    if (!noun) return null;
+    return { article: "l'", noun };
+  }
+  const space = text.indexOf(' ');
+  if (space <= 0) return null;
+  const noun = text.slice(space + 1).trim();
+  if (!noun) return null;
+  return { article: text.slice(0, space).toLowerCase(), noun };
+}
+
+function matchingStoredNoun(typedNoun: string, forms: string[]): string | null {
+  const key = normalizeInput(typedNoun).toLowerCase();
+  if (!key) return null;
+  const found = forms.find(form => normalizeInput(form).toLowerCase() === key);
+  return found ? normalizeInput(found) : null;
+}
+
+function isSpanishVowel(char: string): boolean {
+  return 'aeiouáéíóúü'.includes(char);
+}
+
+/** Strong vowels split; a weak vowel stays in the same syllable. */
+function vowelGroupCount(group: string): number {
+  if (group.length <= 1) return 1;
+  let count = 1;
+  for (let i = 1; i < group.length; i++) {
+    const prevStrong = 'aeoáéíóú'.includes(group[i - 1]);
+    const curStrong = 'aeoáéíóú'.includes(group[i]);
+    if (prevStrong && curStrong) count += 1;
+  }
+  return count;
+}
+
+function spanishSyllableCount(word: string): number {
+  let count = 0;
+  let i = 0;
+  while (i < word.length) {
+    if (!isSpanishVowel(word[i])) {
+      i += 1;
+      continue;
+    }
+    let group = '';
+    while (i < word.length && isSpanishVowel(word[i])) {
+      group += word[i];
+      i += 1;
+    }
+    count += vowelGroupCount(group);
+  }
+  return Math.max(count, 1);
+}
+
+/**
+ * Singular feminine nouns with a stressed a- or ha- take el and un.
+ * agua, alma, águila, and hambre qualify. amiga and actriz do not.
+ */
+function spanishFeminineTakesEl(noun: string): boolean {
+  const folded = normalizeInput(noun).toLowerCase().normalize('NFC').replace(/^h/, '');
+  if (!folded.startsWith('a') && !folded.startsWith('á')) return false;
+  if (folded.startsWith('á')) return true;
+  if (/[áéíóú]/.test(folded)) return false;
+  const syllables = spanishSyllableCount(folded);
+  if (syllables <= 1) return true;
+  const stressOnPenultimate = /[aeiouns]$/.test(folded);
+  return stressOnPenultimate && syllables === 2;
+}
+
+/**
+ * Gender the typed article claims, for this card's article kind.
+ * Null means the article is missing, the wrong kind, or does not show gender.
+ */
+function typedArticleGender(
+  language: 'fr' | 'es',
+  determinerType: DeterminerType,
+  possessivePerson: PossessivePerson | null,
+  article: string,
+  storedNoun: string,
+  nounGender: 'masculine' | 'feminine',
+): 'masculine' | 'feminine' | null {
+  const a = article.toLowerCase();
+  if (language === 'fr') {
+    if (a === "l'") return null;
+    if (determinerType === 'definite') {
+      if (a === 'le') return 'masculine';
+      if (a === 'la') return 'feminine';
+      return null;
+    }
+    if (determinerType === 'indefinite') {
+      if (a === 'un') return 'masculine';
+      if (a === 'une') return 'feminine';
+      return null;
+    }
+    if (!possessivePerson || possessivePerson === 'formal_second') return null;
+    const pair =
+      possessivePerson === 'first'
+        ? { masculine: 'mon', feminine: 'ma' }
+        : possessivePerson === 'second'
+          ? { masculine: 'ton', feminine: 'ta' }
+          : { masculine: 'son', feminine: 'sa' };
+    if (a === pair.feminine) return 'feminine';
+    if (a === pair.masculine) {
+      if (FRENCH_VOWEL_OR_H.test(storedNoun)) return null;
+      return 'masculine';
+    }
+    return null;
+  }
+
+  if (determinerType === 'possessive') return null;
+  if (determinerType === 'definite') {
+    if (a === 'la') return 'feminine';
+    if (a === 'el') {
+      if (nounGender === 'feminine' && spanishFeminineTakesEl(storedNoun)) return null;
+      return 'masculine';
+    }
+    return null;
+  }
+  if (determinerType === 'indefinite') {
+    if (a === 'una') return 'feminine';
+    if (a === 'un') {
+      if (nounGender === 'feminine' && spanishFeminineTakesEl(storedNoun)) return null;
+      return 'masculine';
+    }
+    return null;
+  }
+  return null;
+}
+
+/**
+ * "(wrong gender)" for a French or Spanish article-plus-noun answer.
+ * Empty when the noun is not this card's, or the article does not show the other gender.
+ * Does not change whether the answer is accepted.
+ */
+export function getFrenchSpanishGenderHints(
+  typed: string,
+  language: 'fr' | 'es',
+  determinerType: DeterminerType,
+  possessivePerson: PossessivePerson | null,
+  gender: string,
+  lemma: string,
+  alternateNouns: string[] = [],
+): string[] {
+  if (gender !== 'masculine' && gender !== 'feminine') return [];
+  const parsed = parseTypedArticleNoun(typed);
+  if (!parsed) return [];
+  const stored = matchingStoredNoun(parsed.noun, [lemma, ...alternateNouns]);
+  if (!stored) return [];
+  const articleGender = typedArticleGender(
+    language,
+    determinerType,
+    possessivePerson,
+    parsed.article,
+    stored,
+    gender,
+  );
+  if (!articleGender || articleGender === gender) return [];
+  return ['(wrong gender)'];
 }

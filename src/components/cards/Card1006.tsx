@@ -32,6 +32,7 @@ import {
   validateAnswer,
   validateGermanNoun,
   getGermanNounErrorHints,
+  getFrenchSpanishGenderHints,
   shouldShowTypoHint,
   shouldShowTypoHintForGermanNoun,
 } from '@/src/engines/validationEngine';
@@ -322,12 +323,32 @@ export default function Card1006({
         )
       : [];
 
+  const articleGenderHints =
+    isFrEs &&
+    isNativeToTarget &&
+    isNoun &&
+    (cardState === 'incorrect_final' || cardState === 'flipped') &&
+    card.determinerType &&
+    card.item.gender
+      ? getFrenchSpanishGenderHints(
+          inputText,
+          language as 'fr' | 'es',
+          card.determinerType,
+          card.possessivePerson,
+          card.item.gender,
+          card.item.lemma,
+          card.item.alternateTargetAnswers ?? [],
+        )
+      : [];
+
   const feedbackExtra =
     cardState === 'correct' && alsoCorrect.length > 0
       ? `Also accepted: ${alsoCorrect.join(', ')}`
       : germanErrorHints.length > 0
         ? germanErrorHints.join(' ')
-        : null;
+        : articleGenderHints.length > 0
+          ? articleGenderHints.join(' ')
+          : null;
 
   const showGermanAnswer =
     (cardState === 'incorrect_final' || cardState === 'flipped') &&
@@ -348,7 +369,7 @@ export default function Card1006({
       </Text>
     </FeedbackNote>
   ) : feedbackText !== '' ? (
-    <FeedbackNote tone="info" singleLine style={styles.feedbackNote}>
+    <FeedbackNote tone="info" singleLine note={feedbackExtra} style={styles.feedbackNote}>
       <Text style={styles.noteText} numberOfLines={1}>{feedbackText}</Text>
     </FeedbackNote>
   ) : null;
