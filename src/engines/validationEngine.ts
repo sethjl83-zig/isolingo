@@ -1,5 +1,6 @@
 import type { VocabItem } from '../types/vocab';
 import type { DeterminerType, PossessivePerson } from '../types/cards';
+import { spanishFeminineTakesEl } from './articleHelper';
 import {
   findGenderedCounterpart,
   mergeCounterpartEnglishAccepted,
@@ -20,9 +21,25 @@ export {
 
 export function normalizeInput(raw: string): string {
   return raw
+    .normalize('NFC')
+    .replace(/[’‘ʼ`´]/g, "'")
+    .replace(/[‐‑‒–—]/g, '-')
+    .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
     .trim()
     .replace(/\s+/g, ' ')
     .replace(/[.,!?]+$/, '');
+}
+
+/** "una agua" matches the stored "un agua" for a noun that takes el. */
+function unaMatchesUnForSpanishElNoun(typed: string, accepted: string): boolean {
+  if (!accepted.startsWith('un ') || !typed.startsWith('una ')) return false;
+  const noun = accepted.slice(3);
+  if (typed.slice(4) !== noun) return false;
+  return spanishFeminineTakesEl(noun);
+}
+
+function answersMatch(typed: string, accepted: string): boolean {
+  return typed === accepted || unaMatchesUnForSpanishElNoun(typed, accepted);
 }
 
 function stripToPrefix(s: string): string {
@@ -31,7 +48,7 @@ function stripToPrefix(s: string): string {
 
 /** Noun inside the shown French son/sa answer, "his eyebrow/her eyebrow". */
 function frenchSonSaNoun(canonicalAnswer: string): string | null {
-  const lower = canonicalAnswer.toLowerCase();
+  const lower = normalizeInput(canonicalAnswer).toLowerCase();
   const mid = '/her ';
   if (!lower.startsWith('his ')) return null;
   const rest = lower.slice(4);
@@ -199,11 +216,12 @@ export function validateAnswer(
     return { correct: false, alsoCorrect: [] };
   }
 
-  // native_to_target: exact (after whitespace/punctuation normalisation only)
-  const matched = allAccepted.find(a => normalizeInput(a) === normalized);
+  // native_to_target: exact after shared normalisation. Capitals and accents stay required.
+  const matched = allAccepted.find(a => answersMatch(normalized, normalizeInput(a)));
   if (matched) {
+    const matchedKey = normalizeInput(matched);
     const others = allAccepted
-      .filter(a => normalizeInput(a) !== normalized)
+      .filter(a => normalizeInput(a) !== matchedKey)
       .map(a => normalizeInput(a));
     return { correct: true, alsoCorrect: others };
   }
@@ -327,55 +345,6 @@ function matchingStoredNoun(typedNoun: string, forms: string[]): string | null {
   if (!key) return null;
   const found = forms.find(form => normalizeInput(form).toLowerCase() === key);
   return found ? normalizeInput(found) : null;
-}
-
-function isSpanishVowel(char: string): boolean {
-  return 'aeiouáéíóúü'.includes(char);
-}
-
-/** Strong vowels split; a weak vowel stays in the same syllable. */
-function vowelGroupCount(group: string): number {
-  if (group.length <= 1) return 1;
-  let count = 1;
-  for (let i = 1; i < group.length; i++) {
-    const prevStrong = 'aeoáéíóú'.includes(group[i - 1]);
-    const curStrong = 'aeoáéíóú'.includes(group[i]);
-    if (prevStrong && curStrong) count += 1;
-  }
-  return count;
-}
-
-function spanishSyllableCount(word: string): number {
-  let count = 0;
-  let i = 0;
-  while (i < word.length) {
-    if (!isSpanishVowel(word[i])) {
-      i += 1;
-      continue;
-    }
-    let group = '';
-    while (i < word.length && isSpanishVowel(word[i])) {
-      group += word[i];
-      i += 1;
-    }
-    count += vowelGroupCount(group);
-  }
-  return Math.max(count, 1);
-}
-
-/**
- * Singular feminine nouns with a stressed a- or ha- take el and un.
- * agua, alma, águila, and hambre qualify. amiga and actriz do not.
- */
-function spanishFeminineTakesEl(noun: string): boolean {
-  const folded = normalizeInput(noun).toLowerCase().normalize('NFC').replace(/^h/, '');
-  if (!folded.startsWith('a') && !folded.startsWith('á')) return false;
-  if (folded.startsWith('á')) return true;
-  if (/[áéíóú]/.test(folded)) return false;
-  const syllables = spanishSyllableCount(folded);
-  if (syllables <= 1) return true;
-  const stressOnPenultimate = /[aeiouns]$/.test(folded);
-  return stressOnPenultimate && syllables === 2;
 }
 
 /**

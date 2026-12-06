@@ -41,6 +41,25 @@ const SPANISH_POSSESSIVE: Record<PossessivePerson, string> = {
   third: 'su',
 };
 
+/**
+ * Feminine singular nouns whose first syllable is a stressed "a"
+ * (written a-, á-, ha-, or há-). They take "el" and "un" in the singular.
+ * The noun stays feminine. This is a fixed list, not a spelling rule.
+ * alma, hacha, hada, área, arma, and arte are not in the Spanish vocab.
+ */
+export const SPANISH_FEMININE_EL_LEMMAS: ReadonlySet<string> = new Set([
+  'agua',
+  'águila',
+  'ala',
+  'aula',
+  'hambre',
+]);
+
+export function spanishFeminineTakesEl(lemma: string): boolean {
+  const key = lemma.trim().normalize('NFC').toLowerCase();
+  return SPANISH_FEMININE_EL_LEMMAS.has(key);
+}
+
 const POSSESSIVE_PERSONS_FR: PossessivePerson[] = ['first', 'second', 'formal_second', 'third'];
 const POSSESSIVE_PERSONS_ES: PossessivePerson[] = ['first', 'second', 'third'];
 
@@ -58,6 +77,7 @@ export function getArticle(
   gender: Gender,
   determinerType: DeterminerType,
   possessivePerson: PossessivePerson = 'first',
+  lemma?: string,
 ): string {
   if (language === 'fr') {
     if (determinerType === 'definite') return FRENCH_DEFINITE[gender];
@@ -65,9 +85,15 @@ export function getArticle(
     return FRENCH_POSSESSIVE[possessivePerson][gender];
   }
   if (language === 'es') {
-    if (determinerType === 'definite') return SPANISH_DEFINITE[gender];
-    if (determinerType === 'indefinite') return SPANISH_INDEFINITE[gender];
-    return SPANISH_POSSESSIVE[possessivePerson];
+    let article: string;
+    if (determinerType === 'definite') article = SPANISH_DEFINITE[gender];
+    else if (determinerType === 'indefinite') article = SPANISH_INDEFINITE[gender];
+    else article = SPANISH_POSSESSIVE[possessivePerson];
+    if (lemma && spanishFeminineTakesEl(lemma)) {
+      if (determinerType === 'definite' && article === 'la') return 'el';
+      if (determinerType === 'indefinite' && article === 'una') return 'un';
+    }
+    return article;
   }
   return ''; // German: no article in display forms for study cards
 }
@@ -95,7 +121,7 @@ export function getDisplayForm(
 ): string {
   if (language === 'de') return lemma;
 
-  const article = getArticle(language, gender, determinerType, possessivePerson);
+  const article = getArticle(language, gender, determinerType, possessivePerson, lemma);
 
   // French elision: le/la → l' before a vowel or silent h
   if (language === 'fr' && determinerType === 'definite') {
@@ -127,7 +153,7 @@ export function splitDisplayForm(
     if (startsWithVowelOrH) return { article: "l'", separator: '', noun: lemma };
   }
 
-  const article = getArticle(language, gender, determinerType, possessivePerson);
+  const article = getArticle(language, gender, determinerType, possessivePerson, lemma);
   return { article, separator: ' ', noun: lemma };
 }
 
