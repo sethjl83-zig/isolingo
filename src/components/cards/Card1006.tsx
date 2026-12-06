@@ -355,24 +355,30 @@ export default function Card1006({
     showGenderTiles &&
     !!correctDisplayGender;
 
-  const feedbackMain = cardState === 'correct' ? (
-    <FeedbackNote tone="correct" singleLine note={feedbackExtra} style={styles.feedbackNote}>
-      <CorrectText color="#38A19A" style={styles.correctLabel} />
-    </FeedbackNote>
-  ) : showGermanAnswer && correctDisplayGender ? (
-    <FeedbackNote tone="info" singleLine note={feedbackExtra} style={styles.feedbackNote}>
-      <Text style={styles.noteText} numberOfLines={1}>
-        {'Correct Answer: '}
-        <Text style={{ color: GenderColors[correctDisplayGender] }}>
-          {correctDisplayNoun}
+  const feedbackShown = cardState !== 'typing';
+  const feedbackMain = (
+    <FeedbackNote
+      tone={cardState === 'correct' ? 'correct' : 'info'}
+      singleLine
+      reserveNote
+      visible={feedbackShown}
+      note={feedbackExtra}
+      style={studyChrome.feedbackSlot}
+    >
+      {cardState === 'correct' ? (
+        <CorrectText color="#38A19A" style={styles.correctLabel} />
+      ) : showGermanAnswer && correctDisplayGender ? (
+        <Text style={styles.noteText} numberOfLines={1}>
+          {'Correct Answer: '}
+          <Text style={{ color: GenderColors[correctDisplayGender] }}>
+            {correctDisplayNoun}
+          </Text>
         </Text>
-      </Text>
+      ) : (
+        <Text style={styles.noteText} numberOfLines={1}>{feedbackText}</Text>
+      )}
     </FeedbackNote>
-  ) : feedbackText !== '' ? (
-    <FeedbackNote tone="info" singleLine note={feedbackExtra} style={styles.feedbackNote}>
-      <Text style={styles.noteText} numberOfLines={1}>{feedbackText}</Text>
-    </FeedbackNote>
-  ) : null;
+  );
 
   // ── Placeholder text ─────────────────────────────────────────────────────────
   const placeholder =
@@ -550,11 +556,6 @@ export default function Card1006({
 const styles = StyleSheet.create({
   cardColumn: { flex: 1 },
   bottomColumn: { flexDirection: 'column' },
-  feedbackNote: {
-    marginTop: 0,
-    marginBottom: 10,
-    marginHorizontal: 16,
-  },
   promptArea: { alignItems: 'center', marginBottom: 12 },
   prompt: {
     fontFamily: HomeFonts.jakartaSemiBold,
@@ -635,7 +636,7 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.jakartaSemiBold,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 20,
+    lineHeight: 18,
     textAlign: 'left',
     includeFontPadding: false,
   },
@@ -643,7 +644,7 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.jakartaMedium,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 20,
+    lineHeight: 18,
     color: '#5E51A4',
     includeFontPadding: false,
   },

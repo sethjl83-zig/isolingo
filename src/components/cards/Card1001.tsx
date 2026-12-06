@@ -154,6 +154,19 @@ export default function Card1001({
       style={{ backgroundColor: palette.background }}
       words={card.nouns.map(n => ({ id: n.item.id, lemma: n.item.lemma }))}
       bottomBar={
+        <View>
+          <FeedbackNote
+            tone={result === 'correct' ? 'correct' : 'info'}
+            singleLine
+            visible={result === 'correct' || feedbackText !== ''}
+            style={studyChrome.feedbackSlot}
+          >
+            {result === 'correct' ? (
+              <CorrectText color="#38A19A" style={styles.correctLabel} />
+            ) : (
+              <Text style={styles.noteText} numberOfLines={1}>{feedbackText}</Text>
+            )}
+          </FeedbackNote>
         <View style={studyChrome.bottomBar}>
           <StudyButton
             label="Flip"
@@ -182,6 +195,7 @@ export default function Card1001({
               textStyle={actionLabelStyle}
             />
           )}
+        </View>
         </View>
       }
     >
@@ -247,16 +261,6 @@ export default function Card1001({
             />
           ))}
         </View>
-
-        {result === 'correct' ? (
-          <FeedbackNote tone="correct">
-            <CorrectText color="#38A19A" style={styles.correctLabel} />
-          </FeedbackNote>
-        ) : feedbackText !== '' ? (
-          <FeedbackNote tone="info">
-            <Text style={styles.noteText}>{feedbackText}</Text>
-          </FeedbackNote>
-        ) : null}
       </ScrollView>
       </View>
     </StudyCardLayout>
@@ -309,14 +313,16 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.jakartaSemiBold,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 20,
+    lineHeight: 18,
     textAlign: 'left',
+    includeFontPadding: false,
   },
   noteText: {
     fontFamily: HomeFonts.jakartaMedium,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 20,
+    lineHeight: 18,
+    includeFontPadding: false,
     color: '#5E51A4',
   },
 });

@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-06: The feedback box and the hint strip keep a fixed slot above Flip and Submit, so the card does not jump when a message appears. Gender tiles are shorter.
 - 2026-12-05: Spanish agua, águila, ala, aula, and hambre are shown and accepted with el, and with un or una. Typed apostrophes, dashes, and spaces are normalized before every answer check.
 - 2026-12-05: French and Spanish production cards show (wrong gender) in the same note German already uses, when the noun is right and the article is the other gender.
 - 2026-12-05: The Body topic figure holds its arms out and stands with a gap between the legs. Culture's icon is #2E9CB0.

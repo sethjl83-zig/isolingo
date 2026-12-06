@@ -149,6 +149,31 @@ export default function Card1002({
         { id: card.itemB.id, lemma: card.itemB.lemma },
       ]}
       bottomBar={
+        <View>
+          <FeedbackNote
+            tone={answerState === 'correct' ? 'correct' : 'info'}
+            singleLine
+            visible={showEnglishReveal}
+            style={studyChrome.feedbackSlot}
+          >
+            {answerState === 'correct' ? (
+              <CorrectText color="#38A19A" style={styles.correctLabel} />
+            ) : (
+              <Text style={styles.noteLine} numberOfLines={1}>
+                <Text style={styles.noteStrong}>
+                  {answerState === 'incorrect' ? 'Not quite' : 'Answer shown'}
+                </Text>
+                <Text style={styles.noteRest}>
+                  {' '}({englishA} / {englishB})
+                </Text>
+              </Text>
+            )}
+            {answerState === 'correct' && (
+              <Text style={styles.correctRest} numberOfLines={1}>
+                {' '}({englishA} / {englishB})
+              </Text>
+            )}
+          </FeedbackNote>
         <View style={studyChrome.bottomBar}>
           <StudyButton
             label="Flip"
@@ -176,6 +201,7 @@ export default function Card1002({
               textStyle={actionLabelStyle}
             />
           )}
+        </View>
         </View>
       }
     >
@@ -248,28 +274,6 @@ export default function Card1002({
             );
           })}
         </View>
-
-        {showEnglishReveal && (
-          <FeedbackNote tone={answerState === 'correct' ? 'correct' : 'info'}>
-            {answerState === 'correct' ? (
-              <CorrectText color="#38A19A" style={styles.correctLabel} />
-            ) : (
-              <Text style={styles.noteLine}>
-                <Text style={styles.noteStrong}>
-                  {answerState === 'incorrect' ? 'Not quite' : 'Answer shown'}
-                </Text>
-                <Text style={styles.noteRest}>
-                  {' '}({englishA} / {englishB})
-                </Text>
-              </Text>
-            )}
-            {answerState === 'correct' && (
-              <Text style={styles.correctRest}>
-                ({englishA} / {englishB})
-              </Text>
-            )}
-          </FeedbackNote>
-        )}
       </ScrollView>
       </View>
     </StudyCardLayout>
@@ -374,29 +378,34 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.jakartaSemiBold,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 20,
+    lineHeight: 18,
     textAlign: 'left',
+    includeFontPadding: false,
   },
   correctRest: {
+    flexShrink: 1,
     fontFamily: HomeFonts.jakartaRegular,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 20,
+    lineHeight: 18,
     color: '#38A19A',
+    includeFontPadding: false,
   },
   noteLine: { flexShrink: 1 },
   noteStrong: {
     fontFamily: HomeFonts.jakartaSemiBold,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 20,
+    lineHeight: 18,
     color: '#5E51A4',
+    includeFontPadding: false,
   },
   noteRest: {
     fontFamily: HomeFonts.jakartaRegular,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 20,
+    lineHeight: 18,
     color: '#5E51A4',
+    includeFontPadding: false,
   },
 });

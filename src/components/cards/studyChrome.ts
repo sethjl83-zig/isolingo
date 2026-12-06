@@ -35,6 +35,11 @@ export const studyChrome = StyleSheet.create({
     paddingBottom: 20,
     gap: 10,
   },
+  feedbackSlot: {
+    marginTop: 0,
+    marginBottom: 10,
+    marginHorizontal: 16,
+  },
 });
 
 export const actionButtonStyle: ViewStyle = {

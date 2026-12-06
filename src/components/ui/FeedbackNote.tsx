@@ -17,39 +17,65 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 
 const infoIcon = require('@/assets/images/gameplay/info.png');
 
-/** Today's one-line box: 15 padding, the 20-pt line or the 20-pt icon, 15 padding. */
-function oneLineHeight() {
-  const line = 20 * PixelRatio.getFontScale();
-  return 15 + Math.max(20, line) + 15;
+/** One-line box, about 10 percent under the old 15 + 20 + 15. */
+const BOX_PAD = 13.5;
+
+export function feedbackBoxHeight(fontScale = PixelRatio.getFontScale()) {
+  const line = 20 * fontScale;
+  return Math.round((15 + Math.max(20, line) + 15) * 0.9);
+}
+
+/** Blank or filled hint strip. margin 6 + border 2 + padding 16 + the 18-pt line. */
+export function feedbackStripHeight(fontScale = PixelRatio.getFontScale()) {
+  const line = 18 * fontScale;
+  return Math.round(6 + 2 + 16 + line);
 }
 
 interface Props {
   tone: 'info' | 'correct';
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** Production only. Locks the box to one line and puts `note` in a strip under it. */
+  /** Locks the box to one reserved line and, with reserveNote, a strip under it. */
   singleLine?: boolean;
+  /** Production. The strip under the box stays reserved even when blank. */
+  reserveNote?: boolean;
   note?: string | null;
+  /** False keeps the empty slot. The message fills that same slot. */
+  visible?: boolean;
 }
 
 /** Purple info note from Gameplay 2C. Correct uses the same card in teal. */
-export default function FeedbackNote({ tone, children, style, singleLine, note }: Props) {
+export default function FeedbackNote({
+  tone,
+  children,
+  style,
+  singleLine,
+  reserveNote,
+  note,
+  visible = true,
+}: Props) {
   const correct = tone === 'correct';
+  const boxHeight = feedbackBoxHeight();
   const box = (
     <View
       style={[
         styles.note,
         correct && styles.correct,
-        singleLine && { height: oneLineHeight(), marginTop: 0 },
+        singleLine && {
+          height: boxHeight,
+          marginTop: 0,
+          paddingVertical: BOX_PAD,
+          paddingHorizontal: BOX_PAD,
+        },
         singleLine ? null : style,
       ]}
     >
       <Image
         source={infoIcon}
-        style={styles.icon}
+        style={singleLine ? styles.iconFixed : styles.icon}
         tintColor={correct ? '#38A19A' : undefined}
       />
-      <View style={styles.body}>{children}</View>
+      <View style={[styles.body, singleLine && styles.bodySingle]}>{children}</View>
     </View>
   );
 
@@ -57,8 +83,16 @@ export default function FeedbackNote({ tone, children, style, singleLine, note }
 
   return (
     <View style={style}>
-      {box}
-      {note ? <FeedbackExtra text={note} /> : null}
+      {visible ? box : <View style={{ height: boxHeight }} />}
+      {reserveNote ? <NoteSlot text={note} /> : null}
+    </View>
+  );
+}
+
+function NoteSlot({ text }: { text?: string | null }) {
+  return (
+    <View style={[styles.slot, { height: feedbackStripHeight() }]}>
+      {text ? <FeedbackExtra text={text} /> : null}
     </View>
   );
 }
@@ -81,7 +115,11 @@ function FeedbackExtra({ text }: { text: string }) {
     <Animated.View
       style={[
         styles.extra,
-        { opacity, backgroundColor: palette.card, borderColor: palette.border },
+        {
+          opacity,
+          backgroundColor: palette.card,
+          borderColor: palette.border,
+        },
       ]}
     >
       <Text
@@ -116,7 +154,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(56,161,154,0.08)',
   },
   icon: { width: 20, height: 20 },
+  iconFixed: { width: 18, height: 18 },
   body: { flex: 1, gap: 4, justifyContent: 'center' },
+  bodySingle: { flexDirection: 'row', alignItems: 'center' },
+  slot: { justifyContent: 'flex-end', overflow: 'hidden' },
   extra: {
     marginTop: 6,
     borderWidth: 1,
