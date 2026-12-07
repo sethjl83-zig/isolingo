@@ -32,6 +32,7 @@ import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/compone
 import SearchBar from '@/src/components/ui/SearchBar';
 import SearchModeToggle from '@/src/components/ui/SearchModeToggle';
 import StudyButton from '@/src/components/ui/StudyButton';
+import AddWordButton from '@/src/components/ui/AddWordButton';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 
 const MIN_WORDS = 10;
@@ -465,11 +466,22 @@ export default function BuildYourOwnScreen() {
           </View>
 
           <View style={styles.searchWrap}>
-            <SearchModeToggle
-              mode={searchMode}
-              onModeChange={setSearchMode}
-              language={language}
-            />
+            <View style={styles.modeRow}>
+              <View style={styles.modeToggle}>
+                <SearchModeToggle
+                  compact
+                  mode={searchMode}
+                  onModeChange={setSearchMode}
+                  language={language}
+                />
+              </View>
+              <AddWordButton
+                placement="row"
+                label="Add Missing Word"
+                accessibilityLabel="Add Missing Word"
+                onPress={() => router.push({ pathname: '/add-word', params: { fromBuild: '1' } } as never)}
+              />
+            </View>
             <SearchBar
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -561,22 +573,11 @@ export default function BuildYourOwnScreen() {
             />
           </View>
         </View>
-        <StudyButton
+        <AddWordButton
           label={addListLabel}
-          variant="primary"
-          size="medium"
+          accessibilityLabel={addListLabel}
           onPress={handleProceed}
           disabled={!canProceed}
-          style={styles.primaryBtn}
-          textStyle={styles.primaryLabel}
-        />
-        <StudyButton
-          label="Add Missing Word"
-          variant="secondary"
-          size="medium"
-          onPress={() => router.push({ pathname: '/add-word', params: { fromBuild: '1' } } as never)}
-          style={styles.createWordBtn}
-          textStyle={styles.primaryLabel}
         />
       </KeyboardCollapseTab>
       </KeyboardAvoidingView>
@@ -660,6 +661,14 @@ const styles = StyleSheet.create({
     marginTop: 15,
     marginHorizontal: 16,
     gap: 15,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  modeToggle: {
+    flexShrink: 0,
   },
 
   chipScroll: { flexGrow: 0, marginTop: 15 },
@@ -795,16 +804,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingVertical: 0,
     borderRadius: 12,
-  },
-  createWordBtn: {
-    alignSelf: 'stretch',
-    height: 48,
-    minWidth: 0,
-    paddingVertical: 0,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#5E51A4',
   },
   primaryLabel: {
     fontFamily: HomeFonts.interSemiBold,

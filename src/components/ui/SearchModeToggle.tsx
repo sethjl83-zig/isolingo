@@ -11,7 +11,7 @@ interface Props {
   mode: VocabSearchMode;
   onModeChange: (mode: VocabSearchMode) => void;
   language: Language;
-  /** Add Word: each segment hugs its label so the row can hold another control. */
+  /** Each segment hugs its label so the row can hold Add Missing Word. */
   compact?: boolean;
 }
 

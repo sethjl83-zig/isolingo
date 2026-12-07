@@ -19,6 +19,7 @@ import { useAppContext } from '@/src/context/AppContext';
 import type { VocabItem, PartOfSpeech, Gender, Language } from '@/src/types/vocab';
 import type { Pool } from '@/src/types/pool';
 import StudyButton from '@/src/components/ui/StudyButton';
+import AddWordButton from '@/src/components/ui/AddWordButton';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import { holdBuildYourOwnWord } from './build-your-own';
@@ -481,14 +482,12 @@ export default function AddWordScreen() {
             style={[styles.actionBtn, styles.cancelBorder]}
             textStyle={styles.actionLabel}
           />
-          <StudyButton
+          <AddWordButton
             label="Save Word"
-            variant="primary"
-            size="medium"
+            accessibilityLabel="Save Word"
             onPress={handleSave}
             disabled={!canSave}
             style={styles.actionBtn}
-            textStyle={styles.actionLabel}
           />
         </View>
       </ScrollView>

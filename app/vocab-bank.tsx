@@ -23,6 +23,7 @@ import { syncListDecks, takeAddedWordsNote } from '@/src/utils/listDeckLaunch';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import StudyButton from '@/src/components/ui/StudyButton';
+import AddWordButton from '@/src/components/ui/AddWordButton';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
 import SearchBar from '@/src/components/ui/SearchBar';
 import {
@@ -490,18 +491,15 @@ export default function VocabBankScreen() {
           textStyle={styles.actionLabel}
           disabled={loadingWords || !hasDraftChanges}
         />
-        <StudyButton
+        <AddWordButton
           label="Add Word"
-          variant="primary"
-          size="medium"
+          accessibilityLabel="Add Word"
           onPress={() =>
             router.push({
               pathname: '/add-existing-word',
               params: { poolId: poolId ?? '' },
             } as never)
           }
-          style={styles.actionBtn}
-          textStyle={styles.actionLabel}
           disabled={loadingWords}
         />
       </KeyboardCollapseTab>

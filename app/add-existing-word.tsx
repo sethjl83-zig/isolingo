@@ -7,7 +7,7 @@
  * minimum word count, and no naming step.
  */
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { View, Text, Image, TouchableOpacity, FlatList, ScrollView, StyleSheet, Platform, TouchableWithoutFeedback, Keyboard, KeyboardAvoidingView, PixelRatio, useWindowDimensions } from 'react-native';
+import { View, Text, Image, TouchableOpacity, FlatList, ScrollView, StyleSheet, Platform, TouchableWithoutFeedback, Keyboard, KeyboardAvoidingView } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,7 +29,7 @@ import type { PoolWord } from '@/src/types/pool';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
 import SearchBar from '@/src/components/ui/SearchBar';
 import SearchModeToggle from '@/src/components/ui/SearchModeToggle';
-import StudyButton from '@/src/components/ui/StudyButton';
+import AddWordButton from '@/src/components/ui/AddWordButton';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import { queueAddedWordsNote, syncListDecks, takeAddedWordsNote } from '@/src/utils/listDeckLaunch';
 
@@ -51,7 +51,6 @@ export default function AddExistingWordScreen() {
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [addedNote, setAddedNote] = useState<string | null>(null);
 
@@ -122,13 +121,6 @@ export default function AddExistingWordScreen() {
     searchMode === 'target'
       ? `Search ${getLanguageDisplayName(language)} words…`
       : 'Search English words…';
-
-  // Compact toggle: Plus Jakarta Medium 14, 6-point side padding. "+ Missing Word": Inter SemiBold 13.
-  const fontScale = PixelRatio.getFontScale();
-  const targetLabelWidth = ({ de: 71.8, fr: 61.8, es: 70.9 }[language ?? 'de'] ?? 71.8) * fontScale;
-  const toggleWidth = targetLabelWidth + 14 + 6 + 63.7 * fontScale + 14;
-  const missingButtonWidth = 131.9 * fontScale + 14;
-  const missingOnOwnLine = toggleWidth + 8 + missingButtonWidth > windowWidth - 32;
 
   const selectedCount = selectedIds.size;
   const canAdd = selectedCount > 0;
@@ -240,29 +232,23 @@ export default function AddExistingWordScreen() {
           </View>
 
           <View style={styles.searchWrap}>
-            <View style={missingOnOwnLine ? styles.modeStack : styles.modeRow}>
-              <SearchModeToggle
-                compact
-                mode={searchMode}
-                onModeChange={setSearchMode}
-                language={language}
-              />
-              <TouchableOpacity
-                style={[
-                  styles.missingBtn,
-                  missingOnOwnLine && styles.missingBtnEnd,
-                  { borderColor: palette.primary },
-                ]}
+            <View style={styles.modeRow}>
+              <View style={styles.modeToggle}>
+                <SearchModeToggle
+                  compact
+                  mode={searchMode}
+                  onModeChange={setSearchMode}
+                  language={language}
+                />
+              </View>
+              <AddWordButton
+                placement="row"
+                label="Add Missing Word"
+                accessibilityLabel="Add Missing Word"
                 onPress={() =>
                   router.push({ pathname: '/add-word', params: { poolId: poolId ?? '' } } as never)
                 }
-                accessibilityRole="button"
-                accessibilityLabel="Add Missing Word"
-              >
-                <Text style={[styles.missingLabel, { color: palette.primary }]} numberOfLines={1}>
-                  + Missing Word
-                </Text>
-              </TouchableOpacity>
+              />
             </View>
             <SearchBar
               value={searchQuery}
@@ -338,14 +324,11 @@ export default function AddExistingWordScreen() {
         <Text style={styles.counter}>
           {selectedCount} {selectedCount === 1 ? 'word' : 'words'} selected
         </Text>
-        <StudyButton
+        <AddWordButton
           label="Add to List"
-          variant="primary"
-          size="medium"
+          accessibilityLabel="Add to List"
           onPress={handleAdd}
           disabled={!canAdd}
-          style={styles.addBtn}
-          textStyle={styles.addLabel}
         />
       </KeyboardCollapseTab>
       </KeyboardAvoidingView>
@@ -412,28 +395,10 @@ const styles = StyleSheet.create({
   modeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 8,
   },
-  modeStack: {
-    gap: 8,
-  },
-  missingBtn: {
-    height: 44,
-    paddingHorizontal: 6,
-    borderRadius: 22,
-    borderWidth: 1,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  missingBtnEnd: { alignSelf: 'flex-end' },
-  missingLabel: {
-    fontFamily: HomeFonts.interSemiBold,
-    fontWeight: 'normal',
-    fontSize: 13,
-    lineHeight: 18,
-    includeFontPadding: false,
+  modeToggle: {
+    flexShrink: 0,
   },
 
   chipScroll: { flexGrow: 0, marginTop: 15 },
@@ -553,18 +518,5 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: 'rgba(0,0,0,0.6)',
     textAlign: 'center',
-  },
-  addBtn: {
-    alignSelf: 'stretch',
-    height: 48,
-    minWidth: 0,
-    paddingVertical: 0,
-    borderRadius: 12,
-  },
-  addLabel: {
-    fontFamily: HomeFonts.interSemiBold,
-    fontWeight: 'normal',
-    fontSize: 16,
-    lineHeight: 24,
   },
 });
