@@ -4,7 +4,7 @@
  * Reads studyTypeSelected from global state (set by dashboard before navigating here).
  * Lets the user pick a study direction, then starts the session.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, ScrollView, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
+import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import type { StudyType, DirectionMode } from '@/src/types/state';
 import type { Language } from '@/src/types/vocab';
 import { parsePoolIdsParam } from '@/src/utils/studyLaunch';
@@ -151,8 +152,7 @@ export default function DirectionScreen() {
     } as never);
   };
 
-  const [deckNote, setDeckNote] = useState<string | null>(null);
-  const deckNoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showConfirmation = useConfirmation();
 
   const [newDeckOpen, setNewDeckOpen] = useState(false);
   const [newDeckSize, setNewDeckSize] = useState<number | null>(null);
@@ -169,9 +169,7 @@ export default function DirectionScreen() {
       updatePool(pool.id, { deckSize: chosenSize, deckSizeChosen: true });
     }
     setNewDeckOpen(false);
-    setDeckNote('New deck drawn');
-    if (deckNoteTimer.current) clearTimeout(deckNoteTimer.current);
-    deckNoteTimer.current = setTimeout(() => setDeckNote(null), 2000);
+    showConfirmation('New deck drawn');
   };
 
   const handleNewDeck = () => {
@@ -193,10 +191,6 @@ export default function DirectionScreen() {
     if (!pool || newDeckSize === null) return;
     applyDrawnDeck(drawSizedListDeck(pool, studyType, newDeckSize), newDeckSize);
   };
-
-  useEffect(() => () => {
-    if (deckNoteTimer.current) clearTimeout(deckNoteTimer.current);
-  }, []);
 
   const handleStart = () => {
     router.replace({
@@ -261,7 +255,6 @@ export default function DirectionScreen() {
                 <Text style={styles.deckLink}>New Deck</Text>
               </TouchableOpacity>
             </View>
-            {deckNote ? <Text style={styles.subheading}>{deckNote}</Text> : null}
           </View>
           <View style={styles.titleBlock}>
             <Text style={styles.heading}>Study Direction</Text>

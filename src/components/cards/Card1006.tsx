@@ -65,7 +65,6 @@ interface Props {
   onSelectDirection: (mode: DirectionMode) => void;
   showDeckOptions: boolean;
   onOpenDeckOptions: () => void;
-  headerNotice?: string | null;
   focusRequest?: number;
   /** The one list in this session. Null when the session has more than one list. */
   sessionList?: TopicSenseList | null;
@@ -91,7 +90,6 @@ export default function Card1006({
   onSelectDirection,
   showDeckOptions,
   onOpenDeckOptions,
-  headerNotice,
   focusRequest,
   sessionList = null,
 }: Props) {
@@ -450,7 +448,6 @@ export default function Card1006({
         onHome={onHome}
         showDeckOptions={showDeckOptions}
         onOpenDeckOptions={onOpenDeckOptions}
-        headerNotice={headerNotice}
       />
       <ScrollView
         style={studyChrome.scroll}

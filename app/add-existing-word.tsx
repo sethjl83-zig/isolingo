@@ -30,6 +30,7 @@ import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/compone
 import SearchBar from '@/src/components/ui/SearchBar';
 import SearchModeToggle from '@/src/components/ui/SearchModeToggle';
 import AddWordButton from '@/src/components/ui/AddWordButton';
+import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import { queueAddedWordsNote, syncListDecks, takeAddedWordsNote } from '@/src/utils/listDeckLaunch';
 
@@ -52,7 +53,7 @@ export default function AddExistingWordScreen() {
   const palette = Colors[scheme];
   const insets = useSafeAreaInsets();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const [addedNote, setAddedNote] = useState<string | null>(null);
+  const showConfirmation = useConfirmation();
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -158,11 +159,9 @@ export default function AddExistingWordScreen() {
   useFocusEffect(
     useCallback(() => {
       const note = takeAddedWordsNote();
-      if (!note) return undefined;
-      setAddedNote(note);
-      const timer = setTimeout(() => setAddedNote(null), 3000);
-      return () => clearTimeout(timer);
-    }, []),
+      if (!note) return;
+      showConfirmation(note);
+    }, [showConfirmation]),
   );
 
   useAndroidBackHandler(
@@ -309,9 +308,6 @@ export default function AddExistingWordScreen() {
         }
       />
 
-      {addedNote ? (
-        <Text style={[styles.addedNote, { color: palette.subtext }]}>{addedNote}</Text>
-      ) : null}
       <KeyboardCollapseTab
         backgroundColor={palette.background}
         chevronColor={palette.primary}
@@ -502,15 +498,6 @@ const styles = StyleSheet.create({
   bottomBarOpen: {
     shadowOpacity: 0,
     elevation: 0,
-  },
-  addedNote: {
-    fontFamily: HomeFonts.interRegular,
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
-    marginBottom: 6,
-    paddingHorizontal: 24,
-    includeFontPadding: false,
   },
   counter: {
     fontFamily: HomeFonts.jakartaRegular,

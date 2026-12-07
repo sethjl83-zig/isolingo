@@ -62,7 +62,6 @@ interface Props {
   onHome: () => void;
   showDeckOptions: boolean;
   onOpenDeckOptions: () => void;
-  headerNotice?: string | null;
 }
 
 export default function SessionHeader({
@@ -73,7 +72,6 @@ export default function SessionHeader({
   onHome,
   showDeckOptions,
   onOpenDeckOptions,
-  headerNotice,
 }: Props) {
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
@@ -294,7 +292,7 @@ export default function SessionHeader({
           androidFont,
           {
             color: palette.subtext,
-            opacity: headerNotice ? 1 : captionOpacity,
+            opacity: captionOpacity,
             height: captionLine,
             fontSize: 13 * fontScale,
             lineHeight: captionLine,
@@ -303,10 +301,10 @@ export default function SessionHeader({
         numberOfLines={1}
         pointerEvents="none"
         allowFontScaling={false}
-        accessibilityElementsHidden={!headerNotice && !captionVisible}
-        importantForAccessibility={headerNotice || captionVisible ? 'yes' : 'no-hide-descendants'}
+        accessibilityElementsHidden={!captionVisible}
+        importantForAccessibility={captionVisible ? 'yes' : 'no-hide-descendants'}
       >
-        {headerNotice ?? 'Applies from the next card'}
+        Applies from the next card
       </Animated.Text>
     </View>
   );

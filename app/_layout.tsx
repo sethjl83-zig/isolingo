@@ -17,6 +17,7 @@ import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '@/src/context/AppContext';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
+import { ConfirmationBannerProvider } from '@/src/components/ui/ConfirmationBanner';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 Appearance.setColorScheme('light');
@@ -53,6 +54,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ErrorBoundary title="App error">
         <AppProvider>
+          <ConfirmationBannerProvider>
           <StatusBar style="dark" />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
@@ -72,6 +74,7 @@ export default function RootLayout() {
             <Stack.Screen name="add-word" />
             <Stack.Screen name="add-existing-word" />
           </Stack>
+          </ConfirmationBannerProvider>
         </AppProvider>
       </ErrorBoundary>
     </SafeAreaProvider>

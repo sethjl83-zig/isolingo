@@ -31,6 +31,7 @@ import Card1002 from '@/src/components/cards/Card1002';
 import Card1006 from '@/src/components/cards/Card1006';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
 import StudyButton from '@/src/components/ui/StudyButton';
+import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import { SessionWordMgmtProvider } from '@/src/context/SessionWordMgmtContext';
 import { WordMgmtConfirmHost } from '@/src/components/ui/WordMgmtStrip';
 import {
@@ -531,8 +532,7 @@ export default function SessionScreen() {
   const restoreKeyboardRef = useRef(false);
   const cardTypeRef = useRef<CardData['type'] | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
-  const [deckResult, setDeckResult] = useState<string | null>(null);
-  const deckResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showConfirmation = useConfirmation();
   cardTypeRef.current = currentCard?.type ?? null;
 
   useEffect(() => {
@@ -545,7 +545,6 @@ export default function SessionScreen() {
     return () => {
       show.remove();
       hide.remove();
-      if (deckResultTimerRef.current) clearTimeout(deckResultTimerRef.current);
     };
   }, []);
 
@@ -1034,12 +1033,7 @@ export default function SessionScreen() {
           awaitingFromKeyRef.current = cardKeyRef.current;
           loadCard();
           setSweepNonce(nonce => nonce + 1);
-          if (deckResultTimerRef.current) clearTimeout(deckResultTimerRef.current);
-          setDeckResult(`New deck · ${enriched.length} ${wordCountLabel(enriched.length)}`);
-          deckResultTimerRef.current = setTimeout(() => {
-            setDeckResult(null);
-            deckResultTimerRef.current = null;
-          }, 3000);
+          showConfirmation(`New deck · ${enriched.length} ${wordCountLabel(enriched.length)}`);
         } catch {
           resetSweep();
           setDeckNotice('no-words');
@@ -1056,6 +1050,7 @@ export default function SessionScreen() {
     resetSweep,
     sweepOpacity,
     sweepX,
+    showConfirmation,
   ]);
 
   const growDeckTo = useCallback((size: number) => {
@@ -1146,13 +1141,8 @@ export default function SessionScreen() {
   }, [navigation, router]);
 
   const showDeckResult = useCallback((text: string) => {
-    if (deckResultTimerRef.current) clearTimeout(deckResultTimerRef.current);
-    setDeckResult(text);
-    deckResultTimerRef.current = setTimeout(() => {
-      setDeckResult(null);
-      deckResultTimerRef.current = null;
-    }, 3000);
-  }, []);
+    showConfirmation(text);
+  }, [showConfirmation]);
 
   const closeDeckOptions = useCallback(() => {
     deckOptionsOpenRef.current = false;
@@ -1389,7 +1379,6 @@ export default function SessionScreen() {
               onSelectDirection={selectSessionDirection}
               showDeckOptions={singleList}
               onOpenDeckOptions={openDeckOptions}
-              headerNotice={deckResult}
               onSubmit={correct =>
                 handleSubmit(
                   null,
@@ -1416,7 +1405,6 @@ export default function SessionScreen() {
               onSelectDirection={selectSessionDirection}
               showDeckOptions={singleList}
               onOpenDeckOptions={openDeckOptions}
-              headerNotice={deckResult}
               onSubmit={correct =>
                 handleSubmit(
                   null,
@@ -1444,7 +1432,6 @@ export default function SessionScreen() {
               onSelectDirection={selectSessionDirection}
               showDeckOptions={singleList}
               onOpenDeckOptions={openDeckOptions}
-              headerNotice={deckResult}
               focusRequest={focusRequest}
               sessionList={sessionSenseList}
               onSubmit={(correct, isFirstAttempt) =>

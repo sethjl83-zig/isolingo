@@ -24,6 +24,7 @@ import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import StudyButton from '@/src/components/ui/StudyButton';
 import AddWordButton from '@/src/components/ui/AddWordButton';
+import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
 import SearchBar from '@/src/components/ui/SearchBar';
 import {
@@ -80,9 +81,7 @@ export default function VocabBankScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sheet, setSheet] = useState<ConfirmSheetRequest | null>(null);
   const [draft, setDraft] = useState<Record<string, WordFrequencySetting>>({});
-  const [savedNote, setSavedNote] = useState(false);
-  const [addedNote, setAddedNote] = useState<string | null>(null);
-  const savedNoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showConfirmation = useConfirmation();
   const [displayWords, setDisplayWords] = useState<DisplayWords | null>(null);
   const [loadingWords, setLoadingWords] = useState(true);
 
@@ -110,15 +109,6 @@ export default function VocabBankScreen() {
   draftRef.current = draft;
   const hasDraftChanges = Object.keys(draft).length > 0;
 
-  const clearSavedNoteTimer = useCallback(() => {
-    if (savedNoteTimer.current) {
-      clearTimeout(savedNoteTimer.current);
-      savedNoteTimer.current = null;
-    }
-  }, []);
-
-  useEffect(() => clearSavedNoteTimer, [clearSavedNoteTimer]);
-
   const writeDraft = useCallback(
     (thenLeave: boolean) => {
       const current = poolRef.current;
@@ -135,11 +125,9 @@ export default function VocabBankScreen() {
         router.back();
         return;
       }
-      setSavedNote(true);
-      clearSavedNoteTimer();
-      savedNoteTimer.current = setTimeout(() => setSavedNote(false), 2000);
+      showConfirmation('Changes saved');
     },
-    [clearSavedNoteTimer, router, updatePool],
+    [router, showConfirmation, updatePool],
   );
 
   const requestLeave = useCallback(() => {
@@ -320,10 +308,8 @@ export default function VocabBankScreen() {
     useCallback(() => {
       const note = takeAddedWordsNote();
       if (!note) return undefined;
-      setAddedNote(note);
-      const timer = setTimeout(() => setAddedNote(null), 3000);
-      return () => clearTimeout(timer);
-    }, []),
+      showConfirmation(note);
+    }, [showConfirmation]),
   );
 
   const handleRemoveActiveWord = useCallback(
@@ -467,12 +453,6 @@ export default function VocabBankScreen() {
         />
       )}
 
-      {savedNote ? (
-        <Text style={[styles.savedNote, { color: palette.subtext }]}>Changes saved</Text>
-      ) : null}
-      {addedNote ? (
-        <Text style={[styles.savedNote, { color: palette.subtext }]}>{addedNote}</Text>
-      ) : null}
       <KeyboardCollapseTab
         backgroundColor={palette.background}
         chevronColor={palette.primary}
@@ -613,14 +593,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
 
-  savedNote: {
-    fontFamily: HomeFonts.interRegular,
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
-    marginBottom: 6,
-    includeFontPadding: false,
-  },
   bottomBar: {
     flexDirection: 'column',
     alignItems: 'stretch',

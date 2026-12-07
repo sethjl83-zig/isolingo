@@ -23,6 +23,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
+import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import GenderModeIcon from '@/src/components/ui/GenderModeIcon';
 import type { Language } from '@/src/types/vocab';
 import type { StudyType } from '@/src/types/state';
@@ -386,7 +387,7 @@ export default function DashboardScreen() {
   const [statsSnap,         setStatsSnap]         = useState<StatsSnapshot>({ mastered: 0, accuracy: -1, today: 0, studyDays: 0 });
   const [streakNoteOpen,    setStreakNoteOpen]    = useState(false);
   const [statsLoading,      setStatsLoading]      = useState(false);
-  const [showLangHint,      setShowLangHint]      = useState(false);
+  const showConfirmation = useConfirmation();
   const [sheet,             setSheet]             = useState<ConfirmSheetRequest | null>(null);
   const [welcomeLayout,     setWelcomeLayout]     = useState<WelcomeLayout | null>(null);
   const welcomeWrapRef = useRef<View>(null);
@@ -485,8 +486,7 @@ export default function DashboardScreen() {
 
   const handleStudyModePress = async (studyType: StudyType) => {
     if (!language) {
-      setShowLangHint(true);
-      setTimeout(() => setShowLangHint(false), 3500);
+      showConfirmation('Select a language from the dropdown above first ↑', 'info');
       return;
     }
 
@@ -662,13 +662,6 @@ export default function DashboardScreen() {
         </TouchableOpacity>
 
       </View>
-
-      {/* Inline prompt shown when user taps a study mode with no language selected */}
-      {showLangHint && (
-        <Text style={[styles.langHint, { color: palette.primary }]}>
-          Select a language from the dropdown above first ↑
-        </Text>
-      )}
 
       {/* ── Stats widget ─────────────────────────────────────────────────────── */}
       <View style={styles.statsShadow}>
@@ -1040,14 +1033,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 28,
     color: '#6B3B06',
-  },
-
-  // Language hint (shown when a study mode is tapped with no language chosen)
-  langHint: {
-    textAlign: 'center',
-    fontFamily: HomeFonts.jakartaMedium,
-    fontSize: 14,
-    paddingHorizontal: 8,
   },
 
   // ── Stats widget ─────────────────────────────────────────────────────────────
