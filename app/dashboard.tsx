@@ -39,6 +39,7 @@ import { setAddListLaunchSource } from './add-list';
 import { resolveSingleListLaunch } from '@/src/utils/listDeckLaunch';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
+import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
 
 const FLAG_IMAGES: Record<Language, number> = {
   es: require('@/assets/images/home/flag-es.png'),
@@ -784,8 +785,9 @@ export default function DashboardScreen() {
         animationType="fade"
         onRequestClose={() => setLangModalVisible(false)}
       >
-        <Pressable style={styles.langOverlay} onPress={() => setLangModalVisible(false)}>
-          <Pressable style={[styles.langSheet, { backgroundColor: palette.card }]} onPress={() => {}}>
+        <View style={styles.modalFrame}>
+        <CenteredOverlay inModal onBackdropPress={() => setLangModalVisible(false)}>
+          <View style={styles.langBody}>
             <Text style={styles.sheetTitle}>Select Language</Text>
             {LANGUAGES.map((lang, idx) => (
               <TouchableOpacity
@@ -808,8 +810,9 @@ export default function DashboardScreen() {
                 )}
               </TouchableOpacity>
             ))}
-          </Pressable>
-        </Pressable>
+          </View>
+        </CenteredOverlay>
+        </View>
       </Modal>
 
       {/* ── Celebration overlay (new-user first launch) ──────────────────────── */}
@@ -1181,17 +1184,9 @@ const styles = StyleSheet.create({
     color: '#25262B',
     marginBottom: 4,
   },
-  langOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    padding: 24,
-  },
-  langSheet: {
-    width: '100%',
-    borderRadius: 15,
-    padding: 24,
+  modalFrame: { flex: 1 },
+  langBody: {
+    alignSelf: 'stretch',
     gap: 4,
   },
   langOption: {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, BackHandler } from 'react-native';
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { HomeFonts } from '@/constants/homeFonts';
@@ -7,6 +7,7 @@ import { useSessionWordMgmt } from '@/src/context/SessionWordMgmtContext';
 import type { WordFrequencySetting } from '@/src/types/state';
 import FrequencySnapSlider from './FrequencySnapSlider';
 import StudyButton from './StudyButton';
+import CenteredOverlay from './CenteredOverlay';
 
 export interface WordFrequencyTarget {
   id: string;
@@ -57,8 +58,7 @@ export default function WordFrequencyModal({ words, onDismiss }: Props) {
   }, [handleDismiss]);
 
   return (
-      <Pressable style={styles.overlay} onPress={handleDismiss}>
-        <Pressable style={styles.sheet} onPress={() => {}}>
+      <CenteredOverlay onBackdropPress={handleDismiss}>
           <View style={styles.iconBadge}>
             <MaterialIcons name="tune" size={35} color="#5E51A4" />
           </View>
@@ -89,34 +89,11 @@ export default function WordFrequencyModal({ words, onDismiss }: Props) {
             style={styles.doneBtn}
             textStyle={styles.doneLabel}
           />
-        </Pressable>
-      </Pressable>
+      </CenteredOverlay>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 20,
-    elevation: 20,
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    paddingTop: 24,
-    paddingHorizontal: 28,
-  },
-  sheet: {
-    width: 313,
-    maxWidth: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    padding: 20,
-    alignItems: 'center',
-    gap: 20,
-  },
   iconBadge: {
     width: 70,
     height: 70,

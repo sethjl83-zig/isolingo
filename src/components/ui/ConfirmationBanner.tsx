@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,21 @@ export type ConfirmationTone = 'success' | 'info';
 type ShowConfirmation = (message: string, tone?: ConfirmationTone) => void;
 
 const ConfirmationContext = createContext<ShowConfirmation>(() => {});
+
+type BannerVisual = {
+  item: Item | null;
+  opacity: Animated.Value;
+  dismiss: () => void;
+};
+
+const BannerVisualContext = createContext<BannerVisual | null>(null);
+
+/** Same banner, drawn inside a native modal so it stays above that modal. */
+export function ConfirmationBannerSlot() {
+  const visual = useContext(BannerVisualContext);
+  if (!visual) return null;
+  return <Banner item={visual.item} opacity={visual.opacity} onDismiss={visual.dismiss} />;
+}
 
 export function useConfirmation(): ShowConfirmation {
   return useContext(ConfirmationContext);
@@ -119,18 +134,25 @@ export function ConfirmationBannerProvider({ children }: { children: React.React
     showRef.current(message, tone);
   }, []);
 
-  const dismiss = () => {
+  const dismiss = useCallback(() => {
     clearTimer();
     opacity.stopAnimation();
     hide(itemId.current);
-  };
+  }, [hide, opacity]);
+
+  const visual = useMemo(
+    () => ({ item, opacity, dismiss }),
+    [item, opacity, dismiss],
+  );
 
   return (
     <ConfirmationContext.Provider value={showStable}>
-      <View style={styles.frame}>
-        {children}
-        <Banner item={item} opacity={opacity} onDismiss={dismiss} />
-      </View>
+      <BannerVisualContext.Provider value={visual}>
+        <View style={styles.frame}>
+          {children}
+          <Banner item={item} opacity={opacity} onDismiss={dismiss} />
+        </View>
+      </BannerVisualContext.Provider>
     </ConfirmationContext.Provider>
   );
 }

@@ -3,6 +3,7 @@ import { Modal, View, Text, Pressable, TouchableOpacity, StyleSheet } from 'reac
 
 import { HomeFonts } from '@/constants/homeFonts';
 import type { WordFrequencyTarget } from './WordFrequencyModal';
+import CenteredOverlay from './CenteredOverlay';
 
 interface Props {
   visible: boolean;
@@ -26,8 +27,8 @@ export default function WordPickerModal({
       animationType="fade"
       onRequestClose={onDismiss}
     >
-      <Pressable style={styles.overlay} onPress={onDismiss}>
-        <Pressable style={styles.sheet} onPress={() => {}}>
+      <View style={styles.frame}>
+      <CenteredOverlay onBackdropPress={onDismiss} inModal>
           <Text style={styles.title}>{title}</Text>
 
           <View style={styles.options}>
@@ -46,29 +47,14 @@ export default function WordPickerModal({
           <Pressable style={styles.cancel} onPress={onDismiss}>
             <Text style={styles.cancelLabel}>Cancel</Text>
           </Pressable>
-        </Pressable>
-      </Pressable>
+      </CenteredOverlay>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    paddingHorizontal: 28,
-  },
-  sheet: {
-    width: 313,
-    maxWidth: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    padding: 20,
-    alignItems: 'center',
-    gap: 20,
-  },
+  frame: { flex: 1 },
   title: {
     fontFamily: HomeFonts.interSemiBold,
     fontSize: 22,

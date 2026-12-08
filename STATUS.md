@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-07: Every sheet and dialog is centered in the safe area through one shared frame. Deck Options stays a plain view so the study keyboard is unchanged.
 - 2026-12-06: Short confirmations use one banner under the header. It fades in, stays about 2.5 seconds, and does not move the layout. The direction caption and the study-card feedback stay as they were.
 - 2026-12-06: Add-word buttons share one filled purple button. The missing-word action is labeled "Add Missing Word" and stays on the right of the Target/English row on Add Existing Word and Build Your Own. It does not wrap onto its own line.
 - 2026-12-06: The feedback box and the hint strip keep a fixed slot above Flip and Submit, so the card does not jump when a message appears. Gender tiles are shorter.

@@ -5,13 +5,14 @@
  * Lets the user pick a study direction, then starts the session.
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, Image, ScrollView, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Image, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
+import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
 import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import type { StudyType, DirectionMode } from '@/src/types/state';
 import type { Language } from '@/src/types/vocab';
@@ -304,8 +305,7 @@ export default function DirectionScreen() {
         </TouchableOpacity>
       </ScrollView>
       {newDeckOpen ? (
-        <Pressable style={styles.sheetScrim} onPress={() => setNewDeckOpen(false)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
+        <CenteredOverlay onBackdropPress={() => setNewDeckOpen(false)}>
             <Text style={styles.sheetTitle}>New Deck</Text>
             <View style={styles.pills}>
               {newDeckChoices.map(size => {
@@ -344,8 +344,7 @@ export default function DirectionScreen() {
                 <Text style={styles.sheetOutlineLabel}>Cancel</Text>
               </TouchableOpacity>
             </View>
-          </Pressable>
-        </Pressable>
+        </CenteredOverlay>
       ) : null}
     </SafeAreaView>
   );
@@ -497,28 +496,6 @@ const styles = StyleSheet.create({
   },
   primaryArrow: { width: 12, height: 12 },
 
-  sheetScrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 20,
-    elevation: 20,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    alignItems: 'center',
-    paddingTop: 48,
-    paddingBottom: 24,
-  },
-  sheet: {
-    width: 313,
-    maxWidth: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    padding: 20,
-    alignItems: 'center',
-    gap: 20,
-  },
   sheetTitle: {
     fontFamily: HomeFonts.interSemiBold,
     fontWeight: 'normal',

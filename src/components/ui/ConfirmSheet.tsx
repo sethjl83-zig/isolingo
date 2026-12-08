@@ -5,10 +5,11 @@
  * a focused text field. Tapping the scrim cancels. Android Back cancels.
  */
 import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Pressable, BackHandler } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
+import CenteredOverlay from './CenteredOverlay';
 
 export type ConfirmSheetButton = {
   label: string;
@@ -44,8 +45,7 @@ export default function ConfirmSheet({ title, message, buttons, onDismiss }: Pro
   ];
 
   return (
-    <Pressable style={styles.scrim} onPress={onDismiss}>
-      <Pressable style={styles.sheet} onPress={() => {}}>
+    <CenteredOverlay onBackdropPress={onDismiss}>
         <View style={styles.copy}>
           <Text style={styles.title}>{title}</Text>
           {message ? <Text style={styles.message}>{message}</Text> : null}
@@ -73,34 +73,11 @@ export default function ConfirmSheet({ title, message, buttons, onDismiss }: Pro
             );
           })}
         </View>
-      </Pressable>
-    </Pressable>
+    </CenteredOverlay>
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 20,
-    elevation: 20,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    alignItems: 'center',
-    paddingTop: 243,
-    paddingBottom: 24,
-  },
-  sheet: {
-    width: 313,
-    maxWidth: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    padding: 20,
-    alignItems: 'center',
-    gap: 20,
-  },
   copy: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },
   title: {
     fontFamily: HomeFonts.interSemiBold,

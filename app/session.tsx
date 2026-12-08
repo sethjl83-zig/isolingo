@@ -3,7 +3,7 @@
  * Infinite study loop: generates cards, delivers them, updates repetition state.
  */
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { View, Text, Image, StyleSheet, ActivityIndicator, Dimensions, Modal, Pressable, ScrollView, TouchableOpacity, BackHandler, Keyboard, PixelRatio, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { View, Text, Image, StyleSheet, ActivityIndicator, Dimensions, Modal, ScrollView, TouchableOpacity, BackHandler, Keyboard, PixelRatio } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import Animated, {
@@ -31,6 +31,7 @@ import Card1002 from '@/src/components/cards/Card1002';
 import Card1006 from '@/src/components/cards/Card1006';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
 import StudyButton from '@/src/components/ui/StudyButton';
+import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
 import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import { SessionWordMgmtProvider } from '@/src/context/SessionWordMgmtContext';
 import { WordMgmtConfirmHost } from '@/src/components/ui/WordMgmtStrip';
@@ -95,12 +96,8 @@ function DeckNoticeDialog({
       animationType="fade"
       onRequestClose={blocking ? () => {} : onKeep}
     >
-      <ScrollView style={styles.dialogScroll} contentContainerStyle={styles.dialogOverlay}>
-        <Pressable
-          style={styles.dialogBackdrop}
-          onPress={blocking ? () => {} : onKeep}
-        >
-          <Pressable style={styles.dialogSheet} onPress={() => {}}>
+      <View style={styles.modalFrame}>
+        <CenteredOverlay inModal onBackdropPress={blocking ? undefined : onKeep}>
             {notice === 'no-words' ? (
               <Text style={styles.dialogMessage}>
                 This list has no words available. Add words in My Lists.
@@ -139,9 +136,8 @@ function DeckNoticeDialog({
                 </TouchableOpacity>
               ) : null}
             </View>
-          </Pressable>
-        </Pressable>
-      </ScrollView>
+        </CenteredOverlay>
+      </View>
     </Modal>
   );
 }
@@ -149,24 +145,6 @@ function DeckNoticeDialog({
 function wordCountLabel(count: number, capital = false): string {
   const word = count === 1 ? 'word' : 'words';
   return capital ? word.charAt(0).toUpperCase() + word.slice(1) : word;
-}
-
-/** Center the sheet, then raise it by 6% of the screen. Keep 16 points above and below. */
-function useRaisedSheet(windowHeight: number) {
-  const [sheetHeight, setSheetHeight] = useState(0);
-  const onSheetLayout = useCallback((event: LayoutChangeEvent) => {
-    const next = Math.round(event.nativeEvent.layout.height);
-    setSheetHeight(current => (current === next ? current : next));
-  }, []);
-  const lift = windowHeight * 0.06;
-  const room = sheetHeight > 0
-    ? Math.max(0, (windowHeight - sheetHeight) / 2 - 16)
-    : lift;
-  return {
-    onSheetLayout,
-    shift: Math.min(lift, room) * 2,
-    maxHeight: Math.max(0, windowHeight - 32),
-  };
 }
 
 function DeckOptionsSheet({
@@ -206,9 +184,6 @@ function DeckOptionsSheet({
   selectedCountRef.current = selectedIds.size;
   discardActionRef.current = discardAction;
 
-  const { height: windowHeight } = useWindowDimensions();
-  const sheetPlace = useRaisedSheet(windowHeight);
-  const discardPlace = useRaisedSheet(windowHeight);
   const fontScale = PixelRatio.getFontScale();
   const shrinkRowHeight = Math.max(44, 22 * fontScale + 2 + 16 * fontScale);
   const shrinkListHeight = shrinkRowHeight * 5 + 8 * 4;
@@ -273,22 +248,14 @@ function DeckOptionsSheet({
   if (shrinkSize !== null) {
     return (
       <>
-      <Pressable style={styles.deckOptionsScrim} onPress={() => requestLeave('close')}>
-        <Pressable
-          style={[
-            styles.dialogSheet,
-            styles.shrinkSheet,
-            { marginBottom: sheetPlace.shift, maxHeight: sheetPlace.maxHeight },
-          ]}
-          onLayout={sheetPlace.onSheetLayout}
-          onPress={() => {}}
-        >
+      <CenteredOverlay onBackdropPress={() => requestLeave('close')}>
+        <View style={styles.shrinkSheet}>
           <Text style={styles.dialogTitle}>Choose Words to Remove</Text>
           <Text style={styles.dialogMessage}>
             {`Remove ${removeCount} words to reach ${shrinkSize}.`}
           </Text>
           <ScrollView
-            style={[styles.shrinkList, { maxHeight: shrinkListHeight }]}
+            style={[styles.shrinkList, { height: Math.min(shrinkListHeight, Math.max(shrinkRowHeight, words.length * shrinkRowHeight + Math.max(0, words.length - 1) * 8)) }]}
             contentContainerStyle={styles.shrinkListContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -350,21 +317,11 @@ function DeckOptionsSheet({
               <Text style={styles.dialogOutlineLabel}>Back</Text>
             </TouchableOpacity>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </CenteredOverlay>
       {discardAction ? (
-        <Pressable
-          style={[styles.deckOptionsScrim, styles.discardScrim]}
-          onPress={() => setDiscardAction(null)}
-        >
-          <Pressable
-            style={[
-              styles.dialogSheet,
-              { marginBottom: discardPlace.shift, maxHeight: discardPlace.maxHeight },
-            ]}
-            onLayout={discardPlace.onSheetLayout}
-            onPress={() => {}}
-          >
+        <CenteredOverlay zIndex={21} onBackdropPress={() => setDiscardAction(null)}>
+          <View style={styles.discardCopy}>
             <Text style={styles.dialogTitle}>Discard your selection?</Text>
             <View style={styles.dialogActions}>
               <TouchableOpacity
@@ -384,23 +341,16 @@ function DeckOptionsSheet({
                 <Text style={styles.dialogOutlineLabel}>Discard</Text>
               </TouchableOpacity>
             </View>
-          </Pressable>
-        </Pressable>
+          </View>
+        </CenteredOverlay>
       ) : null}
       </>
     );
   }
 
   return (
-    <Pressable style={styles.deckOptionsScrim} onPress={onDismiss}>
-      <Pressable
-        style={[
-          styles.dialogSheet,
-          { marginBottom: sheetPlace.shift, maxHeight: sheetPlace.maxHeight },
-        ]}
-        onLayout={sheetPlace.onSheetLayout}
-        onPress={() => {}}
-      >
+    <CenteredOverlay onBackdropPress={onDismiss}>
+      <View style={styles.deckOptionsBody}>
         <Text style={styles.dialogTitle}>Deck Options</Text>
         {showSizes ? (
           <View style={styles.deckOptionsSizes}>
@@ -486,8 +436,8 @@ function DeckOptionsSheet({
             <Text style={styles.dialogOutlineLabel}>Cancel</Text>
           </TouchableOpacity>
         </View>
-      </Pressable>
-    </Pressable>
+      </View>
+    </CenteredOverlay>
   );
 }
 
@@ -1548,24 +1498,7 @@ const styles = StyleSheet.create({
     color: '#5E51A4',
   },
 
-  dialogScroll: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  dialogOverlay: { flexGrow: 1 },
-  dialogBackdrop: {
-    flexGrow: 1,
-    width: '100%',
-    alignItems: 'center',
-    paddingTop: 243,
-    paddingBottom: 24,
-  },
-  dialogSheet: {
-    width: 313,
-    maxWidth: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    padding: 20,
-    alignItems: 'center',
-    gap: 20,
-  },
+  modalFrame: { flex: 1 },
   dialogCopy: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },
   dialogTitle: {
     fontFamily: HomeFonts.interSemiBold,
@@ -1620,19 +1553,10 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: '#5E51A4',
   },
-  deckOptionsScrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 20,
-    elevation: 20,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+  deckOptionsBody: {
+    alignSelf: 'stretch',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 16,
-    paddingBottom: 16,
+    gap: 20,
   },
   deckOptionsSizes: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },
   deckOptionsLabel: {
@@ -1672,8 +1596,13 @@ const styles = StyleSheet.create({
   deckSizePillTextOn: { color: '#FFFFFF' },
   deckSizePillTextOff: { color: '#5E51A4' },
   deckOptionsDisabled: { opacity: 0.4 },
-  discardScrim: { zIndex: 21, elevation: 21 },
+  discardCopy: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: 20,
+  },
   shrinkSheet: {
+    alignSelf: 'stretch',
     alignItems: 'stretch',
     gap: 12,
   },

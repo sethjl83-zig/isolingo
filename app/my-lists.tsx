@@ -5,7 +5,7 @@
  * dashboard "My Vocabulary" button.
  */
 import React, { useEffect, useCallback, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, FlatList, Modal, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Image, TouchableOpacity, FlatList, Modal, ScrollView, StyleSheet } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,6 +18,7 @@ import type { Pool } from '@/src/types/pool';
 import type { StudyType } from '@/src/types/state';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
+import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
 import { setAddListLaunchSource } from './add-list';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
@@ -439,9 +440,9 @@ export default function MyListsScreen() {
         animationType="fade"
         onRequestClose={() => setDefaultDialog(null)}
       >
-        <ScrollView style={styles.dialogScroll} contentContainerStyle={styles.dialogOverlay}>
-        <Pressable style={styles.dialogBackdrop} onPress={() => setDefaultDialog(null)}>
-          <Pressable style={styles.dialogSheet} onPress={() => {}}>
+        <View style={styles.modalFrame}>
+        <CenteredOverlay inModal onBackdropPress={() => setDefaultDialog(null)}>
+          <View style={styles.dialogBody}>
             {defaultDialog?.title.startsWith(ALREADY_DEFAULT_PREFIX) ? (
               defaultDialog.title.slice(ALREADY_DEFAULT_PREFIX.length).trim() === 'Gender' ? (
                 <View style={styles.dialogBadge}>
@@ -511,9 +512,9 @@ export default function MyListsScreen() {
                 <Text style={styles.dialogCancelLabel}>Cancel</Text>
               </TouchableOpacity>
             </View>
-          </Pressable>
-        </Pressable>
-        </ScrollView>
+          </View>
+        </CenteredOverlay>
+        </View>
       </Modal>
       {sheet ? <ConfirmSheet {...sheet} onDismiss={() => setSheet(null)} /> : null}
     </SafeAreaView>
@@ -735,21 +736,9 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.interMedium,
   },
 
-  dialogScroll: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  dialogOverlay: { flexGrow: 1 },
-  dialogBackdrop: {
-    flexGrow: 1,
-    width: '100%',
-    alignItems: 'center',
-    paddingTop: 243,
-    paddingBottom: 24,
-  },
-  dialogSheet: {
-    width: 313,
-    maxWidth: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    padding: 20,
+  modalFrame: { flex: 1 },
+  dialogBody: {
+    alignSelf: 'stretch',
     alignItems: 'center',
     gap: 20,
   },
