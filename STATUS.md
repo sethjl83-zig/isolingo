@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-08: English-to-target Production cards show a sense label only when another entry in that language file has the same English prompt, after the gender qualifier. "friend" and "friend (female)" do not clash, so Freund and Freundin no longer show a label. "leaf" no longer shows one. "sheet" still does. Target-to-English still uses a gloss or lemma clash. The topic hide table is unchanged and still wins.
 - 2026-12-07: My Lists shows the Study a Topic icon for a curated list, from a stored topic key. The icon lookup is shared. Lists the learner built still use the book icon.
 - 2026-12-07: The keyboard collapse tab has a 1-point dark gray outline, #4A4A4F, on the top and sides. The bottom edge stays open so it meets the bar.
 - 2026-12-07: Every sheet and dialog is centered in the safe area through one shared frame. Deck Options stays a plain view so the study keyboard is unchanged.

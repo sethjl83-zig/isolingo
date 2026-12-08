@@ -160,6 +160,31 @@ export function buildDisambiguatedEnglishPrompt(item: VocabItem): string {
   return base;
 }
 
+/** "female teacher" is shown as "teacher (female)". "doctor (male)" is left alone. */
+function englishNounWithGenderParen(gloss: string): string {
+  const trimmed = gloss.trim();
+  const stripped = stripEnglishGenderPrefix(trimmed);
+  if (stripped === trimmed) return trimmed;
+  const genderWord = trimmed.match(/^(male|female)\b/i)?.[1].toLowerCase();
+  if (!genderWord) return trimmed;
+  return `${stripped} (${genderWord})`;
+}
+
+/**
+ * English cue on an English-to-target card, before a French or Spanish determiner.
+ * A gendered pair that shares one gloss is already "doctor (male)" / "doctor (female)".
+ * A gloss stored as "female friend" is already "friend (female)".
+ */
+export function nativeToTargetEnglishCue(
+  item: VocabItem,
+  counterpart: VocabItem | null,
+): string {
+  if (counterpart && isAmbiguousEnglishPair(item, counterpart)) {
+    return buildDisambiguatedEnglishPrompt(item);
+  }
+  return englishNounWithGenderParen(getPrimaryEnglish(item));
+}
+
 function mapEnglishGlosses(
   glosses: string[],
   usedDeterminer: DeterminerType | null,

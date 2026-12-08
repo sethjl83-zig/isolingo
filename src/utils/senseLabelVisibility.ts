@@ -1,7 +1,9 @@
 import type { VocabItem } from '@/src/types/vocab';
 import { MASTER_DATASET } from '@/src/data';
 import {
+  findGenderedCounterpart,
   getPrimaryEnglish,
+  nativeToTargetEnglishCue,
   stripEnglishGenderPrefix,
 } from '@/src/engines/genderedCounterpartHelper';
 
@@ -11,7 +13,14 @@ interface SenseLabelIndex {
   lemmaCounts: Map<string, number>;
 }
 
+interface EnglishPromptIndex {
+  ids: Set<string>;
+  byId: Map<string, VocabItem>;
+  promptCounts: Map<string, number>;
+}
+
 const cache = new Map<string, SenseLabelIndex>();
+const promptCache = new Map<string, EnglishPromptIndex>();
 
 /** Primary English gloss: lowercase, trimmed, with a leading "male " or "female " removed. */
 export function primaryGlossKey(item: VocabItem): string {
@@ -74,6 +83,77 @@ export function sharesSenseWithAnother(
     if (!other?.id || other.id === item.id) continue;
     if (gloss && primaryGlossKey(other) === gloss) return true;
     if (lemma && lemmaKey(other) === lemma) return true;
+  }
+  return false;
+}
+
+/** Lowercased English-to-target cue, including the gender qualifier the prompt shows. */
+export function englishPromptKey(item: VocabItem, byId: Map<string, VocabItem>): string {
+  const counterpart = findGenderedCounterpart(item, byId);
+  return nativeToTargetEnglishCue(item, counterpart).trim().toLowerCase();
+}
+
+/**
+ * The English cue an English-to-target card shows for this entry, before a
+ * French or Spanish determiner. File entries use the vocabulary file.
+ */
+export function englishPromptText(item: VocabItem, language: string): string {
+  const index = promptIndexFor(language);
+  const source = index.byId.get(item.id) ?? item;
+  return nativeToTargetEnglishCue(source, findGenderedCounterpart(source, index.byId));
+}
+
+/** Prompt-text counts for one language file. Built once and cached. */
+function promptIndexFor(language: string): EnglishPromptIndex {
+  const cached = promptCache.get(language);
+  if (cached) return cached;
+
+  const byId = new Map<string, VocabItem>();
+  const ids = new Set<string>();
+  for (const item of MASTER_DATASET[language] ?? []) {
+    if (!item?.id) continue;
+    ids.add(item.id);
+    byId.set(item.id, item);
+  }
+
+  const promptCounts = new Map<string, number>();
+  for (const item of byId.values()) {
+    addCount(promptCounts, englishPromptKey(item, byId));
+  }
+
+  const index = { ids, byId, promptCounts };
+  promptCache.set(language, index);
+  return index;
+}
+
+/**
+ * True when another entry in the same language file has the same English-to-target
+ * prompt text. "friend" and "friend (female)" do not clash. A shared lemma does not
+ * count. A word that is not in the file is also compared with the user's lists.
+ */
+export function sharesEnglishPromptWithAnother(
+  item: VocabItem,
+  language: string,
+  listItems: readonly VocabItem[] = [],
+): boolean {
+  const index = promptIndexFor(language);
+
+  if (index.ids.has(item.id)) {
+    const filed = index.byId.get(item.id) ?? item;
+    const key = englishPromptKey(filed, index.byId);
+    return key !== '' && (index.promptCounts.get(key) ?? 0) > 1;
+  }
+
+  const byId = new Map(index.byId);
+  for (const other of listItems) {
+    if (other?.id && !byId.has(other.id)) byId.set(other.id, other);
+  }
+  const key = englishPromptKey(item, byId);
+  if (!key) return false;
+  if ((index.promptCounts.get(key) ?? 0) >= 1) return true;
+  for (const other of listItems) {
+    if (!other?.id || other.id === item.id) continue;
+    if (englishPromptKey(other, byId) === key) return true;
   }
   return false;
 }

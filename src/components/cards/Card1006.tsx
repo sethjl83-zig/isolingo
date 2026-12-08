@@ -19,7 +19,10 @@ import FeedbackNote from '../ui/FeedbackNote';
 import StudyCardLayout from './StudyCardLayout';
 import SessionHeader from './SessionHeader';
 import { playCorrect, playIncorrect } from '@/src/utils/soundPlayer';
-import { sharesSenseWithAnother } from '@/src/utils/senseLabelVisibility';
+import {
+  sharesEnglishPromptWithAnother,
+  sharesSenseWithAnother,
+} from '@/src/utils/senseLabelVisibility';
 import { hiddenSenseLabelIds, type TopicSenseList } from '@/src/utils/topicSenseLabels';
 import { useAppContext } from '@/src/context/AppContext';
 import {
@@ -273,9 +276,14 @@ export default function Card1006({
       : null;
 
   // ── Sense label subtitle (shown beneath prompt when present) ─────────────────
+  // English-to-target: the prompt text itself must be shared. Target-to-English
+  // still uses a gloss or lemma clash. The topic hide table applies to both.
+  const senseClashes =
+    card.direction === 'native_to_target'
+      ? sharesEnglishPromptWithAnother(card.item, language, listItems)
+      : sharesSenseWithAnother(card.item, language, listItems);
   const senseLabel =
-    sharesSenseWithAnother(card.item, language, listItems) &&
-    !hiddenSenseIds.has(card.item.id)
+    senseClashes && !hiddenSenseIds.has(card.item.id)
       ? usableSenseLabel(card.item.senseLabel)
       : null;
   const possessiveFormLabel =

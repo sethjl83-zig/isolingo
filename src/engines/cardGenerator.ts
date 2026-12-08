@@ -14,10 +14,9 @@ import {
   pickRandomPossessivePerson,
 } from './articleHelper';
 import {
-  buildDisambiguatedEnglishPrompt,
   collectTargetToNativeEnglishGlosses,
   findGenderedCounterpart,
-  isAmbiguousEnglishPair,
+  nativeToTargetEnglishCue,
   stripEnglishGenderPrefix,
 } from './genderedCounterpartHelper';
 import { selectWord } from './repetitionEngine';
@@ -329,27 +328,13 @@ function card1006TargetToNative(
   };
 }
 
-/** "female teacher" is shown as "teacher (female)". "doctor (male)" is left alone. */
-function englishNounWithGenderParen(gloss: string): string {
-  const trimmed = gloss.trim();
-  const stripped = stripEnglishGenderPrefix(trimmed);
-  if (stripped === trimmed) return trimmed;
-  const genderWord = trimmed.match(/^(male|female)\b/i)?.[1].toLowerCase();
-  if (!genderWord) return trimmed;
-  return `${stripped} (${genderWord})`;
-}
-
 function card1006NativeToTarget(
   item: VocabItem,
   language: Language,
   bankById: Map<string, VocabItem>,
 ): Card1006Data {
   const counterpart = findGenderedCounterpart(item, bankById);
-  const englishBase = item.english.split(',')[0].trim().replace(/^to\s+/i, '');
-  const promptEnglish =
-    counterpart && isAmbiguousEnglishPair(item, counterpart)
-      ? buildDisambiguatedEnglishPrompt(item)
-      : englishNounWithGenderParen(englishBase);
+  const promptEnglish = nativeToTargetEnglishCue(item, counterpart);
   // Alternate target-language forms (e.g. variant spellings). Null-safe.
   const alternates: string[] = item.alternateTargetAnswers ?? [];
 
