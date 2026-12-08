@@ -20,6 +20,7 @@ import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
 import { setAddListLaunchSource } from './add-list';
+import { isKnownTopicIcon, TopicIcon } from '@/src/components/lists/TopicIcon';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 const plusIcon = require('@/assets/images/lists/plus.png');
@@ -68,49 +69,7 @@ const DEFAULT_OPTION_STYLE: Record<string, {
   },
 };
 
-type ListIconWell = 'purple' | 'orange' | 'teal' | 'blue';
-
-interface ListIcon {
-  source: number;
-  well: ListIconWell;
-  width: number;
-  height: number;
-}
-
-const BOOK_ICON: ListIcon = {
-  source: require('@/assets/images/lists/icon-books.png'),
-  well: 'orange',
-  width: 28,
-  height: 28,
-};
-
-/** Exact curated display names that have their own Figma icon. */
-const CATEGORY_ICONS: Record<string, ListIcon> = {
-  People: {
-    source: require('@/assets/images/lists/icon-people.png'),
-    well: 'purple',
-    width: 30,
-    height: 30,
-  },
-  Home: {
-    source: require('@/assets/images/lists/icon-home.png'),
-    well: 'teal',
-    width: 27,
-    height: 29,
-  },
-  Animals: {
-    source: require('@/assets/images/lists/icon-paw.png'),
-    well: 'blue',
-    width: 28,
-    height: 28,
-  },
-  'Basic Words': BOOK_ICON,
-};
-
-function iconForPool(pool: Pool): ListIcon {
-  if (pool.createdVia !== 'curated') return BOOK_ICON;
-  return CATEGORY_ICONS[pool.name] ?? BOOK_ICON;
-}
+const BOOK_ICON = require('@/assets/images/lists/icon-books.png');
 
 const HEADER_HEIGHT = 39;
 const SUBTITLE_GAP = 22;
@@ -267,13 +226,9 @@ export default function MyListsScreen() {
   const renderPool = ({ item: pool }: { item: Pool }) => {
     const isDefaultGeneral = defaultGeneralIds.includes(pool.id);
     const isDefaultGender  = defaultGenderIds.includes(pool.id);
-    const icon = iconForPool(pool);
-    const wellColor = {
-      purple: hexAlpha(palette.primary, 0.12),
-      orange: hexAlpha(palette.listIconOrange, 0.12),
-      teal: hexAlpha(palette.teal, 0.12),
-      blue: hexAlpha(palette.listIconBlue, 0.12),
-    }[icon.well];
+    const topicKey = pool.createdVia === 'curated' && isKnownTopicIcon(pool.topicKey)
+      ? pool.topicKey
+      : undefined;
 
     return (
       <View style={styles.cardShadow}>
@@ -283,13 +238,17 @@ export default function MyListsScreen() {
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.poolCardHeader}>
-            <View style={[styles.iconWell, { backgroundColor: wellColor }]}>
-              <Image
-                source={icon.source}
-                style={{ width: icon.width, height: icon.height }}
-                accessibilityIgnoresInvertColors
-              />
-            </View>
+            {topicKey ? (
+              <TopicIcon topicKey={topicKey} wellSize={44} />
+            ) : (
+              <View style={[styles.iconWell, { backgroundColor: hexAlpha(palette.listIconOrange, 0.12) }]}>
+                <Image
+                  source={BOOK_ICON}
+                  style={styles.bookIcon}
+                  accessibilityIgnoresInvertColors
+                />
+              </View>
+            )}
             <View style={styles.poolCardInfo}>
               <Text style={styles.poolName} numberOfLines={1}>
                 {pool.name}
@@ -640,6 +599,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bookIcon: { width: 28, height: 28 },
   poolCardInfo: { flex: 1, gap: 6 },
   poolName: {
     fontFamily: HomeFonts.interSemiBold,

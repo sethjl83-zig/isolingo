@@ -46,6 +46,11 @@ export interface Pool {
   deckSizeChosen?: boolean;
   /** How the pool was originally created (reference only, not user-facing). */
   createdVia: PoolCreatedVia;
+  /**
+   * Study a Topic key (people, body, __basic_words__, and the rest).
+   * Set when that screen creates the list. The list icon reads this, not the name.
+   */
+  topicKey?: string;
   /** IDs of words the user has temporarily paused from appearing in sessions. */
   pausedWordIds: string[];
 }

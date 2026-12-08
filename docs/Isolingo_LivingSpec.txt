@@ -100,6 +100,7 @@ My Lists Screen
 Header: "My Lists"
 Persistent "Add List" button always visible
 Lists all existing pools for current language, each showing: name, word count, default badges (General Vocab / Gender), View/Edit button, Set as Default button, Delete button
+A list made from Study a Topic shows that topic's icon, in its color, on its light well, inside the 44-point row circle. The icon comes from the list's stored topic key, the same lookup Study a Topic uses. A list the learner built keeps the book icon. A topic key the lookup does not know also keeps the book icon. Renaming the list does not change the icon, because the key is stored apart from the name. The icon is the same in every language. There is no rename control in the app today.
 Empty state: friendly message when no pools exist
 Tapping Add List → Add List screen
 Tapping View/Edit → Vocab Bank Manager for that pool
@@ -115,11 +116,11 @@ Study a Topic Screen
 
 Header: "Study a Topic"
 Shows all approved categories plus "Basic Words" (combines basic nouns, basic verbs, basic adjectives, basic adverbs)
-Body's icon is a standing figure in #5DB0FA. The arms angle outward from the shoulders, and the legs stay apart by about 2 points from the crotch to the feet. Culture's icon is #2E9CB0 on a well of #E6F4F7
+Each topic's icon, color, and light well come from one shared lookup, also used on My Lists. Body's icon is a standing figure in #5DB0FA. The arms angle outward from the shoulders, and the legs stay apart by about 2 points from the crotch to the feet. Culture's icon is #2E9CB0 on a well of #E6F4F7. On this screen the well is 56 points, and the icon sizes are unchanged.
 Each topic shows its word count for the current language. Topics the user already has are still shown
 Topics with zero words are visible but dimmed and non-tappable
 Tapping one topic continues. There is no multi-select
-If this language already has a list with exactly that topic's name, that list is used. Otherwise a new list is created with the topic's name and words
+If this language already has a list with exactly that topic's name, that list is used. Otherwise a new list is created with the topic's name, words, and that topic's key. A curated list saved before the key existed gets the key on the next load when its name is still the exact topic title.
 More than 10 words and no chosen deck size: Deck Size once, and the choice is saved on the list. No deck is drawn on that screen
 10 or fewer words: Deck Size is skipped and the list's deck size is the word count
 Opened from My Lists: returns to My Lists
@@ -237,7 +238,7 @@ All data currently placeholder — structure in place for real data
 POOL / LIST ARCHITECTURE
 Pools (called "lists" in the user interface) are named collections of words per language. They replace the old two-bank-per-language (general_vocab / gender) model.
 
-Each pool stores: id, name, language, words (with per-word frequency), deckSize (remembered default), createdVia (curated/custom/random), pausedWordIds
+Each pool stores: id, name, language, words (with per-word frequency), deckSize (remembered default), createdVia (curated/custom/random), topicKey (Study a Topic only), pausedWordIds
 Multiple pools per language allowed
 Default pools per study type per language stored separately — skips Select Study List screen on return visits
 Deck size is remembered per pool combination (sorted pool IDs as key)

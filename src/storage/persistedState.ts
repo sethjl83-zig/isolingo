@@ -5,6 +5,7 @@ import type { DirectionMode } from '../types/state';
 import { normalizeFrequencySetting } from '../types/state';
 import type { Pool, PoolWord, DefaultPoolIds } from '../types/pool';
 import { EMPTY_DEFAULT_POOL_IDS, generatePoolId, snapToDeckSize } from '../types/pool';
+import { topicKeyForExactCuratedName } from '../components/lists/TopicIcon';
 
 const STORAGE_KEY = '@isolingo/persisted_state';
 
@@ -164,6 +165,24 @@ function legacySingleBankToLanguageBanks(parsed: LegacySingleBankStoredState): L
   };
 }
 
+/**
+ * Older curated lists stored only the topic's name. Copy that into topicKey
+ * when the name is still the exact topic title. The name is not read again.
+ */
+function attachCuratedTopicKeys(
+  languagePools: Partial<Record<Language, Pool[]>>,
+): Partial<Record<Language, Pool[]>> {
+  const next: Partial<Record<Language, Pool[]>> = {};
+  for (const [lang, pools] of Object.entries(languagePools)) {
+    next[lang as Language] = (pools ?? []).map(pool => {
+      if (pool.topicKey || pool.createdVia !== 'curated') return pool;
+      const topicKey = topicKeyForExactCuratedName(pool.name);
+      return topicKey ? { ...pool, topicKey } : pool;
+    });
+  }
+  return next;
+}
+
 export async function loadPersistedState(): Promise<StoredState | null> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
@@ -183,7 +202,9 @@ export async function loadPersistedState(): Promise<StoredState | null> {
       return {
         selectedLanguage: parsed.selectedLanguage,
         directionMode,
-        languagePools: parsed.languagePools as Partial<Record<Language, Pool[]>>,
+        languagePools: attachCuratedTopicKeys(
+          parsed.languagePools as Partial<Record<Language, Pool[]>>,
+        ),
         defaultPoolIds: parsed.defaultPoolIds ?? { ...EMPTY_DEFAULT_POOL_IDS },
       };
     }

@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-07: My Lists shows the Study a Topic icon for a curated list, from a stored topic key. The icon lookup is shared. Lists the learner built still use the book icon.
 - 2026-12-07: The keyboard collapse tab has a 1-point dark gray outline, #4A4A4F, on the top and sides. The bottom edge stays open so it meets the bar.
 - 2026-12-07: Every sheet and dialog is centered in the safe area through one shared frame. Deck Options stays a plain view so the study keyboard is unchanged.
 - 2026-12-06: Short confirmations use one banner under the header. It fades in, stays about 2.5 seconds, and does not move the layout. The direction caption and the study-card feedback stay as they were.
