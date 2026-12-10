@@ -1,18 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   View,
   Pressable,
   ScrollView,
   StyleSheet,
-  Keyboard,
-  Platform,
+  Dimensions,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmationBannerSlot } from './ConfirmationBanner';
+import { getKeyboardInset, subscribeKeyboardInset, syncKeyboardInset } from './keyboardInsets';
+import { OVERLAY_EDGE, overlayBand } from './overlayPlacement';
 
 const SHEET_MAX_WIDTH = 340;
-const EDGE = 16;
 
 type Props = {
   children: React.ReactNode;
@@ -26,9 +26,10 @@ type Props = {
 
 /**
  * Shared frame for every sheet and dialog. The card is centered in the safe
- * area. On iOS, an open keyboard shortens that area. Android already resizes
- * the window, so the keyboard height is not subtracted again. A plain view,
- * never a Modal.
+ * area. On iOS, an open keyboard shortens that area, including when the
+ * keyboard was already up before this frame mounted. Android resize shrinks
+ * the window; the keyboard is subtracted only for the part that still covers
+ * that window. A plain view, never a Modal.
  */
 export default function CenteredOverlay({
   children,
@@ -40,19 +41,11 @@ export default function CenteredOverlay({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const scrimRef = useRef<View>(null);
   const [frame, setFrame] = useState({ y: 0, height: windowHeight });
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const keyboard = useSyncExternalStore(subscribeKeyboardInset, getKeyboardInset, getKeyboardInset);
 
   useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const show = Keyboard.addListener(showEvent, event => {
-      setKeyboardHeight(event.endCoordinates?.height ?? 0);
-    });
-    const hide = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
+    syncKeyboardInset();
   }, []);
 
   const measure = () => {
@@ -62,17 +55,20 @@ export default function CenteredOverlay({
     });
   };
 
-  // A sheet inside a safe area is already below the status bar. A modal
-  // starts at the top of the screen, so only the missing inset is added.
-  const topInset = Math.max(0, insets.top - frame.y);
-  const bottomGap = Math.max(0, windowHeight - frame.y - frame.height);
-  const bottomInset = Math.max(0, insets.bottom - bottomGap);
-  const keyboardOpen = keyboardHeight > 0;
-  const paddingTop = topInset + EDGE;
-  const paddingBottom = (Platform.OS === 'ios' && keyboardOpen ? keyboardHeight : bottomInset) + EDGE;
+  // Band is in window coordinates. The scrim may already sit below the status
+  // bar, so only the part of the band that falls inside the scrim is padding.
+  const screenHeight = Dimensions.get('screen').height;
+  const band = overlayBand({
+    screenHeight,
+    windowHeight,
+    insetTop: insets.top,
+    insetBottom: insets.bottom,
+    keyboardHeight: keyboard.height,
+  });
+  const paddingTop = Math.max(0, band.top - frame.y);
+  const paddingBottom = Math.max(0, frame.y + frame.height - band.bottom);
   const available = Math.max(0, frame.height - paddingTop - paddingBottom);
-  const sheetWidth = Math.min(SHEET_MAX_WIDTH, windowWidth - EDGE * 2);
-  const [contentHeight, setContentHeight] = useState(0);
+  const sheetWidth = Math.min(SHEET_MAX_WIDTH, windowWidth - OVERLAY_EDGE * 2);
   const sheetHeight = contentHeight > 0 ? Math.min(contentHeight, available) : undefined;
 
   return (

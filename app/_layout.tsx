@@ -18,6 +18,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '@/src/context/AppContext';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
 import { ConfirmationBannerProvider } from '@/src/components/ui/ConfirmationBanner';
+import '@/src/components/ui/keyboardInsets';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 Appearance.setColorScheme('light');
