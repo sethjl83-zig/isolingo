@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-09: Production cards with the keyboard open keep a one-line prompt, its sense label, the type field, and the German gender tiles on screen on a 6.1-inch phone. Gender tiles are 75 by 54 on every card that uses them. The word-management row sits on the keyboard. The feedback slot and the hint note stay reserved, so Flip and Submit do not jump. On a shorter phone the prompt scrolls first. French and Spanish correct-answer boxes scroll into view when they do not fit.
 - 2026-12-08: English-to-target Production cards show a sense label only when another entry in that language file has the same English prompt, after the gender qualifier. "friend" and "friend (female)" do not clash, so Freund and Freundin no longer show a label. "leaf" no longer shows one. "sheet" still does. Target-to-English still uses a gloss or lemma clash. The topic hide table is unchanged and still wins.
 - 2026-12-07: My Lists shows the Study a Topic icon for a curated list, from a stored topic key. The icon lookup is shared. Lists the learner built still use the book icon.
 - 2026-12-07: The keyboard collapse tab has a 1-point dark gray outline, #4A4A4F, on the top and sides. The bottom edge stays open so it meets the bar.

@@ -2,7 +2,7 @@
  * WordMgmtStrip — word-management row shown at the bottom of every study card.
  */
 import React, { createContext, useCallback, useContext, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Image, Platform } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeFonts } from '@/constants/homeFonts';
@@ -22,6 +22,8 @@ type PickerFlow = 'remove' | 'replace' | 'pause';
 
 interface Props {
   words: WordFrequencyTarget[];
+  /** Drops the home-indicator gap so the row sits on the keyboard. */
+  keyboardOpen?: boolean;
 }
 
 interface ConfirmDialog {
@@ -69,7 +71,7 @@ export function WordMgmtConfirmHost({ children }: { children: React.ReactNode })
   );
 }
 
-export default function WordMgmtStrip({ words }: Props) {
+export default function WordMgmtStrip({ words, keyboardOpen = false }: Props) {
   const insets = useSafeAreaInsets();
   const { removeWord, replaceWord, pauseWord, editsSavedDeck } = useSessionWordMgmt();
   const showConfirm = useContext(ConfirmContext);
@@ -171,7 +173,14 @@ export default function WordMgmtStrip({ words }: Props) {
 
   return (
     <>
-      <View style={[styles.strip, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+      <View
+        style={[
+          styles.strip,
+          keyboardOpen
+            ? styles.stripKeyboard
+            : { paddingBottom: Math.max(insets.bottom, 14) },
+        ]}
+      >
         {BUTTONS.map(btn => (
           <TouchableOpacity
             key={btn.id}
@@ -212,6 +221,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(210,232,215,0.8)',
   },
+  stripKeyboard: {
+    paddingTop: 4,
+    paddingBottom: 0,
+  },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -229,5 +242,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     color: 'rgba(0,0,0,0.6)',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false as const } : null),
   },
 });

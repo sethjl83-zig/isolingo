@@ -45,13 +45,13 @@ export default function GenderTile({
 
 const styles = StyleSheet.create({
   tile: {
-    width: 83,
-    height: 60,
-    borderRadius: 12,
+    width: 75,
+    height: 54,
+    borderRadius: 10.8,
     borderWidth: 2,
   },
   neuter: {
-    borderRadius: 9,
+    borderRadius: 8.1,
   },
   selected: {
     borderColor: '#FFFFFF',

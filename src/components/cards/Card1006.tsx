@@ -3,7 +3,15 @@
  * Direction-sensitive translation card. German uses gender tiles; FR/ES uses determiner+noun input.
  */
 import React, { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
-import { View, Text, TextInput, ScrollView, StyleSheet, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  ScrollView,
+  StyleSheet,
+  Platform,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { Colors, GenderColors } from '@/constants/theme';
@@ -16,7 +24,7 @@ import GenderTile from '../ui/GenderTile';
 import StudyButton from '../ui/StudyButton';
 import CorrectText from '../ui/CorrectText';
 import FeedbackNote from '../ui/FeedbackNote';
-import StudyCardLayout from './StudyCardLayout';
+import StudyCardLayout, { useStudyKeyboardOpen } from './StudyCardLayout';
 import SessionHeader from './SessionHeader';
 import { playCorrect, playIncorrect } from '@/src/utils/soundPlayer';
 import {
@@ -115,6 +123,9 @@ export default function Card1006({
   const [showTypoHint, setShowTypoHint] = useState(false);
   const attemptRef = useRef(0);
   const inputRef = useRef<TextInput>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const viewportHeight = useRef(0);
+  const essentialBottom = useRef(0);
 
   useLayoutEffect(() => {
     setInputText('');
@@ -123,6 +134,8 @@ export default function Card1006({
     setAlsoCorrect([]);
     setShowTypoHint(false);
     attemptRef.current = 0;
+    essentialBottom.current = 0;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
     inputRef.current?.focus();
   }, [cardId]);
 
@@ -136,6 +149,28 @@ export default function Card1006({
   const isNativeToTarget = card.direction === 'native_to_target';
   const isNoun = card.item.partOfSpeech === 'noun';
   const showGenderTiles = isGerman && isNativeToTarget && isNoun;
+  const keyboardOpen = useStudyKeyboardOpen();
+  const answerReveal =
+    (cardState === 'incorrect_final' || cardState === 'flipped') && !showGenderTiles;
+  const answerRevealRef = useRef(answerReveal);
+  answerRevealRef.current = answerReveal;
+
+  const alignEssential = useCallback((animated: boolean) => {
+    const viewH = viewportHeight.current;
+    const bottom = essentialBottom.current;
+    if (viewH <= 0 || bottom <= 0) return;
+    const y = Math.max(0, bottom - viewH);
+    scrollRef.current?.scrollTo({ y, animated });
+  }, []);
+
+  const rememberAnchor = useCallback((event: LayoutChangeEvent) => {
+    const { y, height } = event.nativeEvent.layout;
+    const bottom = y + height;
+    const grew = bottom > essentialBottom.current + 1;
+    essentialBottom.current = bottom;
+    alignEssential(answerRevealRef.current && grew);
+  }, [alignEssential]);
+
   const resolved = cardState !== 'typing' && cardState !== 'incorrect_1';
   const canSubmit = showGenderTiles
     ? inputText.trim().length > 0 && selectedGender !== null
@@ -369,7 +404,7 @@ export default function Card1006({
       reserveNote
       visible={feedbackShown}
       note={feedbackExtra}
-      style={studyChrome.feedbackSlot}
+      style={[studyChrome.feedbackSlot, keyboardOpen && styles.feedbackKeyboard]}
     >
       {cardState === 'correct' ? (
         <CorrectText color="#38A19A" style={styles.correctLabel} />
@@ -401,7 +436,7 @@ export default function Card1006({
       bottomBar={
         <View style={styles.bottomColumn}>
           {feedbackMain}
-          <View style={studyChrome.bottomBar}>
+          <View style={[studyChrome.bottomBar, keyboardOpen && styles.bottomBarKeyboard]}>
           <StudyButton
             label="Flip"
             variant="secondary"
@@ -458,14 +493,19 @@ export default function Card1006({
         onOpenDeckOptions={onOpenDeckOptions}
       />
       <ScrollView
+        ref={scrollRef}
         style={studyChrome.scroll}
         contentContainerStyle={studyChrome.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="none"
         showsVerticalScrollIndicator={false}
+        onLayout={event => {
+          viewportHeight.current = event.nativeEvent.layout.height;
+          alignEssential(false);
+        }}
       >
             {/* Prompt */}
-            <View style={styles.promptArea}>
+            <View style={[styles.promptArea, keyboardOpen && styles.promptAreaKeyboard]}>
               {promptParts ? (
                 <Text style={styles.prompt}>
                   <Text style={styles.promptArticle}>
@@ -479,7 +519,7 @@ export default function Card1006({
                 <Text style={[styles.prompt, { color: promptColor }]}>{card.prompt}</Text>
               )}
               {promptSubtitle ? (
-                <Text style={styles.senseLabel}>
+                <Text style={[styles.senseLabel, keyboardOpen && styles.senseLabelKeyboard]}>
                   {promptSubtitle}
                 </Text>
               ) : null}
@@ -488,8 +528,10 @@ export default function Card1006({
             {/* Input */}
             <TextInput
               ref={inputRef}
+              onLayout={!showGenderTiles && !answerReveal ? rememberAnchor : undefined}
               style={[
                 styles.input,
+                keyboardOpen && styles.inputKeyboard,
                 cardState === 'correct' && styles.inputCorrect,
                 (cardState === 'incorrect_1' || cardState === 'incorrect_final') &&
                   styles.inputIncorrect,
@@ -511,7 +553,7 @@ export default function Card1006({
 
             {/* Gender tiles — German native_to_target only */}
             {showGenderTiles && (
-              <View style={styles.tilesRow}>
+              <View style={styles.tilesRow} onLayout={rememberAnchor}>
                 {GENDERS.map(g => (
                   <GenderTile
                     key={g}
@@ -530,7 +572,10 @@ export default function Card1006({
             {/* Correct answer reveal — FR/ES and non-gender cards only */}
             {(cardState === 'incorrect_final' || cardState === 'flipped') &&
               !showGenderTiles && (
-              <View style={[styles.answerReveal, styles.inputCorrect]}>
+              <View
+                style={[styles.answerReveal, styles.inputCorrect]}
+                onLayout={rememberAnchor}
+              >
                 {answerParts && correctDisplayGender ? (
                   <Text style={styles.answerText}>
                     <Text style={styles.answerArticle}>
@@ -562,12 +607,15 @@ const styles = StyleSheet.create({
   cardColumn: { flex: 1 },
   bottomColumn: { flexDirection: 'column' },
   promptArea: { alignItems: 'center', marginBottom: 12 },
+  promptAreaKeyboard: { marginBottom: 4 },
   prompt: {
     fontFamily: HomeFonts.jakartaSemiBold,
     fontWeight: 'normal',
     fontSize: 26,
+    lineHeight: 33,
     textAlign: 'center',
     color: '#000000',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false as const } : null),
   },
   promptArticle: { color: '#000000' },
   senseLabel: {
@@ -578,7 +626,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: 'rgba(0,0,0,0.8)',
     marginTop: 12,
+    ...(Platform.OS === 'android' ? { includeFontPadding: false as const } : null),
   },
+  senseLabelKeyboard: { marginTop: 4 },
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -592,12 +642,16 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 24,
     marginBottom: 8,
+    ...(Platform.OS === 'android' ? { includeFontPadding: false as const } : null),
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
   },
+  inputKeyboard: { marginBottom: 4 },
+  feedbackKeyboard: { marginBottom: 6 },
+  bottomBarKeyboard: { paddingBottom: 4 },
   inputCorrect: {
     backgroundColor: 'rgba(56,161,154,0.05)',
     borderColor: '#38A19A',
@@ -635,6 +689,7 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 24,
     color: 'rgba(0,0,0,0.8)',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false as const } : null),
   },
   answerArticle: { color: 'rgba(0,0,0,0.8)' },
   correctLabel: {

@@ -5,9 +5,10 @@
  * they lift together and stay visible above the keyboard. The card body scrolls
  * in the space above them.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -15,6 +16,24 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import WordMgmtStrip from '../ui/WordMgmtStrip';
+
+/** True while the software keyboard is open. Initializes from the current keyboard so a focused field is not missed. */
+export function useStudyKeyboardOpen() {
+  const [open, setOpen] = useState(() => Keyboard.isVisible());
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setOpen(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setOpen(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  return open;
+}
 
 export type StudyCardWord = { id: string; lemma: string };
 
@@ -27,6 +46,7 @@ interface Props {
 
 export default function StudyCardLayout({ words, bottomBar, children, style }: Props) {
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useStudyKeyboardOpen();
   // iOS reports the keyboard from the top of the screen, while this view
   // starts below the status bar. Android stays at 0.
   const keyboardVerticalOffset = Platform.OS === 'ios' ? insets.top : 0;
@@ -41,7 +61,7 @@ export default function StudyCardLayout({ words, bottomBar, children, style }: P
         <View style={styles.inner}>
           {children}
           {bottomBar}
-          <WordMgmtStrip words={words} />
+          <WordMgmtStrip words={words} keyboardOpen={keyboardOpen} />
         </View>
       </KeyboardAvoidingView>
     </View>

@@ -25,10 +25,10 @@ export function feedbackBoxHeight(fontScale = PixelRatio.getFontScale()) {
   return Math.round((15 + Math.max(20, line) + 15) * 0.9);
 }
 
-/** Blank or filled hint strip. margin 6 + border 2 + padding 16 + the 18-pt line. */
+/** Blank or filled hint strip. margin 4 + border 2 + padding 12 + the 18-pt line. */
 export function feedbackStripHeight(fontScale = PixelRatio.getFontScale()) {
   const line = 18 * fontScale;
-  return Math.round(6 + 2 + 16 + line);
+  return Math.round(4 + 2 + 12 + line);
 }
 
 interface Props {
@@ -159,10 +159,10 @@ const styles = StyleSheet.create({
   bodySingle: { flexDirection: 'row', alignItems: 'center' },
   slot: { justifyContent: 'flex-end', overflow: 'hidden' },
   extra: {
-    marginTop: 6,
+    marginTop: 4,
     borderWidth: 1,
     borderRadius: 8,
-    paddingVertical: 8,
+    paddingVertical: 6,
     paddingHorizontal: 15,
     justifyContent: 'center',
   },

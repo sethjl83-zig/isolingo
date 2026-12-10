@@ -219,7 +219,7 @@ export default function SessionHeader({
           accessibilityRole="button"
           accessibilityLabel="Exit Study"
         >
-          <Text style={styles.exit}>Exit Study</Text>
+          <Text style={[styles.exit, androidFont]}>Exit Study</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={onHome}
@@ -227,7 +227,7 @@ export default function SessionHeader({
           accessibilityRole="button"
           accessibilityLabel="Home"
         >
-          <Text style={styles.home}>Home</Text>
+          <Text style={[styles.home, androidFont]}>Home</Text>
         </TouchableOpacity>
       </View>
 
