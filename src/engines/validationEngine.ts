@@ -2,8 +2,8 @@ import type { VocabItem } from '../types/vocab';
 import type { DeterminerType, PossessivePerson } from '../types/cards';
 import { spanishFeminineTakesEl } from './articleHelper';
 import {
-  findGenderedCounterpart,
   mergeCounterpartEnglishAccepted,
+  resolveGenderedCounterpart,
 } from './genderedCounterpartHelper';
 
 export {
@@ -239,7 +239,7 @@ export function resolveTargetToNativeEnglishAnswers(
   acceptedAnswers: string[],
   usedDeterminer: DeterminerType | null,
 ): { canonicalAnswer: string; acceptedAnswers: string[] } {
-  const counterpart = findGenderedCounterpart(item, bankById);
+  const counterpart = resolveGenderedCounterpart(item, bankById);
   if (!counterpart) {
     return { canonicalAnswer, acceptedAnswers };
   }

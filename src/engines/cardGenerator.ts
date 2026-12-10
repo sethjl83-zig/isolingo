@@ -15,8 +15,9 @@ import {
 } from './articleHelper';
 import {
   collectTargetToNativeEnglishGlosses,
-  findGenderedCounterpart,
+  currentVocabItem,
   nativeToTargetEnglishCue,
+  resolveGenderedCounterpart,
   stripEnglishGenderPrefix,
 } from './genderedCounterpartHelper';
 import { selectWord } from './repetitionEngine';
@@ -246,10 +247,11 @@ export function generateCard1006(
   direction: 'native_to_target' | 'target_to_native',
   bankById: Map<string, VocabItem> = new Map(),
 ): Card1006Data {
+  const live = currentVocabItem(item);
   if (direction === 'target_to_native') {
-    return card1006TargetToNative(item, language, bankById);
+    return card1006TargetToNative(live, language, bankById);
   }
-  return card1006NativeToTarget(item, language, bankById);
+  return card1006NativeToTarget(live, language, bankById);
 }
 
 function card1006TargetToNative(
@@ -284,7 +286,7 @@ function card1006TargetToNative(
     prompt = item.lemma;
   }
 
-  const counterpart = findGenderedCounterpart(item, bankById);
+  const counterpart = resolveGenderedCounterpart(item, bankById);
   const englishValues = collectTargetToNativeEnglishGlosses(item, counterpart);
 
   // When the prompt shows a determiner (FR/ES noun), the expected English
@@ -333,7 +335,7 @@ function card1006NativeToTarget(
   language: Language,
   bankById: Map<string, VocabItem>,
 ): Card1006Data {
-  const counterpart = findGenderedCounterpart(item, bankById);
+  const counterpart = resolveGenderedCounterpart(item, bankById);
   const promptEnglish = nativeToTargetEnglishCue(item, counterpart);
   // Alternate target-language forms (e.g. variant spellings). Null-safe.
   const alternates: string[] = item.alternateTargetAnswers ?? [];

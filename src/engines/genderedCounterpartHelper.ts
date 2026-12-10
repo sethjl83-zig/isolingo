@@ -1,5 +1,6 @@
 import type { VocabItem, Gender, Language } from '../types/vocab';
 import type { DeterminerType, PossessivePerson } from '../types/cards';
+import { getMasterDataset } from '../data';
 import { expandTargetToNativeDeterminerAnswer } from './articleHelper';
 
 const ENGLISH_GENDER_PREFIX_RE = /^(male|female)\s+/i;
@@ -120,6 +121,38 @@ export function findGenderedCounterpart(
   bankById: Map<string, VocabItem>,
 ): VocabItem | null {
   if (!item.genderedCounterpart) return null;
+  return bankById.get(item.genderedCounterpart) ?? null;
+}
+
+function masterWord(language: string, id: string): VocabItem | undefined {
+  return getMasterDataset(language).find(word => word.id === id);
+}
+
+/**
+ * The current vocabulary entry for this id. A saved list or deck copy can be
+ * missing genderedCounterpart or glosses from a later vocab update. Study
+ * progress stays on the id and is not part of this object.
+ * User-added words that are not in the vocabulary file are returned unchanged.
+ */
+export function currentVocabItem(item: VocabItem): VocabItem {
+  const fresh = masterWord(item.targetLanguage, item.id);
+  if (!fresh) return item;
+  return item.user_added === 'y' ? { ...fresh, user_added: 'y' } : fresh;
+}
+
+/**
+ * The linked word for item.genderedCounterpart.
+ * Read from the current vocabulary by id, so the link works when that other
+ * word is not in the list or deck being studied. Falls back to the session
+ * bank for a user-added word that exists only there.
+ */
+export function resolveGenderedCounterpart(
+  item: VocabItem,
+  bankById: Map<string, VocabItem> = new Map(),
+): VocabItem | null {
+  if (!item.genderedCounterpart) return null;
+  const fresh = masterWord(item.targetLanguage, item.genderedCounterpart);
+  if (fresh) return fresh;
   return bankById.get(item.genderedCounterpart) ?? null;
 }
 
