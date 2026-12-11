@@ -202,8 +202,11 @@ export default function SessionHeader({
   });
   const labelStyle = [
     styles.segmentText,
+    styles.segmentSlot,
     { fontSize, lineHeight, color: palette.primary },
   ];
+  // The pill centers a label that is only as tall as its line. flex would
+  // stretch that label to the pill and, on iOS, draw the glyphs at the top.
   const selectedLabelStyle = [
     styles.segmentText,
     styles.selectedText,
@@ -365,8 +368,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentText: {
+  segmentSlot: {
     flex: 1,
+  },
+  segmentText: {
     textAlign: 'center',
     textAlignVertical: 'center',
     fontFamily: HomeFonts.interMedium,
@@ -374,6 +379,7 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   selectedText: {
+    alignSelf: 'stretch',
     fontFamily: HomeFonts.interSemiBold,
   },
   caption: {
