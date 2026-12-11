@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-11: French feminine singular nouns that take l' also take mon, ton, and son, not ma, ta, or sa. "ton amie" is correct and "ta amie" is wrong, with no (wrong gender) hint. The h test is the same one the definite article already uses, so it does not separate mute h from aspirated h. Vocab files were not edited.
 - 2026-12-10: Spanish "el amigo" accepts "the male friend" on a live Production card, and lists it as also accepted, even when "amiga" is not in the deck. The card reads the linked word from the current vocabulary by id. An older saved copy of the word is replaced at card build. Progress and stats stay on the id. Vocab files were not edited.
 - 2026-12-09: Sheets center in the space above the keyboard even when it was already open. The keyboard height is tracked from app launch and read again when a sheet opens. A resized Android window is not shortened a second time.
 - 2026-12-09: Production cards with the keyboard open keep a one-line prompt, its sense label, the type field, and the German gender tiles on screen on a 6.1-inch phone. Gender tiles are 75 by 54 on every card that uses them. The word-management row sits on the keyboard. The feedback slot and the hint note stay reserved, so Flip and Submit do not jump. On a shorter phone the prompt scrolls first. French and Spanish correct-answer boxes scroll into view when they do not fit.

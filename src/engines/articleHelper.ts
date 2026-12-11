@@ -60,6 +60,15 @@ export function spanishFeminineTakesEl(lemma: string): boolean {
   return SPANISH_FEMININE_EL_LEMMAS.has(key);
 }
 
+/**
+ * French definite elision, and the ma/ta/sa → mon/ton/son switch, share this test.
+ * True when the lemma starts with a vowel (including é, è, ê, ë, à, â, ù, û, î,
+ * ï, ô, œ, æ) or with h. It does not know mute h from aspirated h: every h elides.
+ */
+export function frenchElides(lemma: string): boolean {
+  return /^[aeiouéèêëàâùûîïôœæh]/i.test(lemma.trim());
+}
+
 const POSSESSIVE_PERSONS_FR: PossessivePerson[] = ['first', 'second', 'formal_second', 'third'];
 const POSSESSIVE_PERSONS_ES: PossessivePerson[] = ['first', 'second', 'third'];
 
@@ -82,7 +91,18 @@ export function getArticle(
   if (language === 'fr') {
     if (determinerType === 'definite') return FRENCH_DEFINITE[gender];
     if (determinerType === 'indefinite') return FRENCH_INDEFINITE[gender];
-    return FRENCH_POSSESSIVE[possessivePerson][gender];
+    const article = FRENCH_POSSESSIVE[possessivePerson][gender];
+    // Feminine singular ma/ta/sa become mon/ton/son before a vowel or h.
+    // votre does not change. The test is the same one that turns la into l'.
+    if (
+      gender === 'feminine' &&
+      lemma &&
+      frenchElides(lemma) &&
+      (article === 'ma' || article === 'ta' || article === 'sa')
+    ) {
+      return FRENCH_POSSESSIVE[possessivePerson].masculine;
+    }
+    return article;
   }
   if (language === 'es') {
     let article: string;
@@ -123,10 +143,9 @@ export function getDisplayForm(
 
   const article = getArticle(language, gender, determinerType, possessivePerson, lemma);
 
-  // French elision: le/la → l' before a vowel or silent h
-  if (language === 'fr' && determinerType === 'definite') {
-    const startsWithVowelOrH = /^[aeiouéèêëàâùûîïôœæh]/i.test(lemma);
-    if (startsWithVowelOrH) return `l'${lemma}`;
+  // French elision: le/la → l' before a vowel or h. Same test as mon/ton/son.
+  if (language === 'fr' && determinerType === 'definite' && frenchElides(lemma)) {
+    return `l'${lemma}`;
   }
 
   return `${article} ${lemma}`;
@@ -147,10 +166,9 @@ export function splitDisplayForm(
 ): { article: string; separator: string; noun: string } {
   if (language === 'de') return { article: '', separator: '', noun: lemma };
 
-  // French elision: le/la → l' before a vowel or silent h
-  if (language === 'fr' && determinerType === 'definite') {
-    const startsWithVowelOrH = /^[aeiouéèêëàâùûîïôœæh]/i.test(lemma);
-    if (startsWithVowelOrH) return { article: "l'", separator: '', noun: lemma };
+  // French elision: le/la → l' before a vowel or h. Same test as mon/ton/son.
+  if (language === 'fr' && determinerType === 'definite' && frenchElides(lemma)) {
+    return { article: "l'", separator: '', noun: lemma };
   }
 
   const article = getArticle(language, gender, determinerType, possessivePerson, lemma);

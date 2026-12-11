@@ -1,6 +1,6 @@
 import type { VocabItem } from '../types/vocab';
 import type { DeterminerType, PossessivePerson } from '../types/cards';
-import { spanishFeminineTakesEl } from './articleHelper';
+import { frenchElides, spanishFeminineTakesEl } from './articleHelper';
 import {
   mergeCounterpartEnglishAccepted,
   resolveGenderedCounterpart,
@@ -322,8 +322,6 @@ export function getGermanNounErrorHints(
   return hints;
 }
 
-const FRENCH_VOWEL_OR_H = /^[aeiouéèêëàâùûîïôœæh]/i;
-
 function parseTypedArticleNoun(raw: string): { article: string; noun: string } | null {
   const text = normalizeInput(raw);
   if (!text) return null;
@@ -379,9 +377,13 @@ function typedArticleGender(
         : possessivePerson === 'second'
           ? { masculine: 'ton', feminine: 'ta' }
           : { masculine: 'son', feminine: 'sa' };
+    // ma/ta/sa are the feminine spelling. Before a vowel or h they are the
+    // wrong word, not the other gender, so they still count as feminine here.
+    // mon/ton/son before a vowel or h are the right form for a feminine noun
+    // and do not count as masculine.
     if (a === pair.feminine) return 'feminine';
     if (a === pair.masculine) {
-      if (FRENCH_VOWEL_OR_H.test(storedNoun)) return null;
+      if (frenchElides(storedNoun)) return null;
       return 'masculine';
     }
     return null;
