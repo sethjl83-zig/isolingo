@@ -47,6 +47,8 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-11: homard is aspirated h. The card accepts "le homard" and "mon homard", and rejects "l'homard" with no gender hint. No other h-initial noun changed.
+- 2026-12-11: Aspirated h no longer elides. la honte, la haine, la hanche, ma honte, le hibou, and le haut-parleur are the forms the cards accept. l'honte is wrong and does not show (wrong gender). The list is FRENCH_NO_ELISION_LEMMAS in src/engines/articleHelper.ts. Mute h, including horloge, still uses l'. Vocab files were not edited.
 - 2026-12-11: French feminine singular nouns that take l' also take mon, ton, and son, not ma, ta, or sa. "ton amie" is correct and "ta amie" is wrong, with no (wrong gender) hint. The h test is the same one the definite article already uses, so it does not separate mute h from aspirated h. Vocab files were not edited.
 - 2026-12-10: Spanish "el amigo" accepts "the male friend" on a live Production card, and lists it as also accepted, even when "amiga" is not in the deck. The card reads the linked word from the current vocabulary by id. An older saved copy of the word is replaced at card build. Progress and stats stay on the id. Vocab files were not edited.
 - 2026-12-09: Sheets center in the space above the keyboard even when it was already open. The keyboard height is tracked from app launch and read again when a sheet opens. A resized Android window is not shortened a second time.

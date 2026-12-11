@@ -377,10 +377,10 @@ function typedArticleGender(
         : possessivePerson === 'second'
           ? { masculine: 'ton', feminine: 'ta' }
           : { masculine: 'son', feminine: 'sa' };
-    // ma/ta/sa are the feminine spelling. Before a vowel or h they are the
-    // wrong word, not the other gender, so they still count as feminine here.
-    // mon/ton/son before a vowel or h are the right form for a feminine noun
-    // and do not count as masculine.
+    // ma/ta/sa are the feminine spelling. Before a vowel or mute h they are
+    // the wrong word, not the other gender. Before an aspirated h they are
+    // the right article. mon/ton/son before a vowel or mute h do not count
+    // as masculine. Before an aspirated h they do.
     if (a === pair.feminine) return 'feminine';
     if (a === pair.masculine) {
       if (frenchElides(storedNoun)) return null;

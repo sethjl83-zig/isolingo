@@ -61,12 +61,34 @@ export function spanishFeminineTakesEl(lemma: string): boolean {
 }
 
 /**
+ * Lemmas that block French elision and liaison. Aspirated h is in this list.
+ * Mute h is not: heure, homme, horloge, and hôtel still elide.
+ * Not a spelling rule. A new French noun with an aspirated h, or any other
+ * lemma that does not elide (onze, yaourt, and the like), is added here.
+ * The vocabulary files do not store this.
+ * Adjectives haut and honteux are listed so the classification stays in one
+ * place. Study cards do not put an article on an adjective.
+ */
+export const FRENCH_NO_ELISION_LEMMAS: ReadonlySet<string> = new Set([
+  'haine',
+  'hanche',
+  'haut',
+  'haut-parleur',
+  'hibou',
+  'homard',
+  'honte',
+  'honteux',
+]);
+
+/**
  * French definite elision, and the ma/ta/sa → mon/ton/son switch, share this test.
- * True when the lemma starts with a vowel (including é, è, ê, ë, à, â, ù, û, î,
- * ï, ô, œ, æ) or with h. It does not know mute h from aspirated h: every h elides.
+ * True for a vowel (including é, è, ê, ë, à, â, ù, û, î, ï, ô, œ, æ) or a mute h.
+ * False for a consonant, and for every lemma in FRENCH_NO_ELISION_LEMMAS.
  */
 export function frenchElides(lemma: string): boolean {
-  return /^[aeiouéèêëàâùûîïôœæh]/i.test(lemma.trim());
+  const key = lemma.trim().normalize('NFC').toLowerCase();
+  if (FRENCH_NO_ELISION_LEMMAS.has(key)) return false;
+  return /^[aeiouéèêëàâùûîïôœæh]/i.test(key);
 }
 
 const POSSESSIVE_PERSONS_FR: PossessivePerson[] = ['first', 'second', 'formal_second', 'third'];
@@ -92,8 +114,8 @@ export function getArticle(
     if (determinerType === 'definite') return FRENCH_DEFINITE[gender];
     if (determinerType === 'indefinite') return FRENCH_INDEFINITE[gender];
     const article = FRENCH_POSSESSIVE[possessivePerson][gender];
-    // Feminine singular ma/ta/sa become mon/ton/son before a vowel or h.
-    // votre does not change. The test is the same one that turns la into l'.
+    // Feminine singular ma/ta/sa become mon/ton/son before a vowel or mute h.
+    // Aspirated h keeps ma/ta/sa. votre does not change.
     if (
       gender === 'feminine' &&
       lemma &&
@@ -143,7 +165,7 @@ export function getDisplayForm(
 
   const article = getArticle(language, gender, determinerType, possessivePerson, lemma);
 
-  // French elision: le/la → l' before a vowel or h. Same test as mon/ton/son.
+  // French elision: le/la → l' before a vowel or mute h. Same test as mon/ton/son.
   if (language === 'fr' && determinerType === 'definite' && frenchElides(lemma)) {
     return `l'${lemma}`;
   }
@@ -166,7 +188,7 @@ export function splitDisplayForm(
 ): { article: string; separator: string; noun: string } {
   if (language === 'de') return { article: '', separator: '', noun: lemma };
 
-  // French elision: le/la → l' before a vowel or h. Same test as mon/ton/son.
+  // French elision: le/la → l' before a vowel or mute h. Same test as mon/ton/son.
   if (language === 'fr' && determinerType === 'definite' && frenchElides(lemma)) {
     return { article: "l'", separator: '', noun: lemma };
   }
