@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-11: Add Missing Word matches the Target/English chip height and has 14 points of side padding. The label stays full size. Tight rows tighten the chips first. A 320-point-wide phone fits at normal text size. At 1.15 and 1.3 that width is too narrow for the full labels.
 - 2026-12-11: The selected direction-slider label is centered on the same baseline as the unselected labels. It is no longer stretched to the pill height.
 - 2026-12-11: homard is aspirated h. The card accepts "le homard" and "mon homard", and rejects "l'homard" with no gender hint. No other h-initial noun changed.
 - 2026-12-11: Aspirated h no longer elides. la honte, la haine, la hanche, ma honte, le hibou, and le haut-parleur are the forms the cards accept. l'honte is wrong and does not show (wrong gender). The list is FRENCH_NO_ELISION_LEMMAS in src/engines/articleHelper.ts. Mute h, including horloge, still uses l'. Vocab files were not edited.

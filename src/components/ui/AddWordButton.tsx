@@ -1,24 +1,35 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  TouchableOpacity,
+  Text,
+  StyleSheet,
+  PixelRatio,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { HomeFonts } from '@/constants/homeFonts';
 import { Colors } from '@/constants/theme';
+import {
+  ADD_MISSING_WORD_PADDING_H,
+  languageToggleRowHeight,
+} from './languageToggleMetrics';
 
 interface AddWordButtonProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
-  /** Bar: full-width 48-point primary button. Row: same fill on the toggle row, 44 points tall. */
+  /** Bar: full-width 48-point primary button. Row: same height as the language chips. */
   placement?: 'bar' | 'row';
   style?: StyleProp<ViewStyle>;
 }
 
 /**
  * The filled primary add-word button. Bottom bars use the 48-point size.
- * The toggle row uses the same fill, type, and corners at 44 points so the
- * label stays on that row beside the Target/English toggle.
+ * The toggle row uses the same fill, type, and corners, and the same height
+ * as the Target/English chips, so the label stays on that row.
  */
 export default function AddWordButton({
   label,
@@ -31,12 +42,14 @@ export default function AddWordButton({
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
   const row = placement === 'row';
+  const rowHeight = languageToggleRowHeight(PixelRatio.getFontScale());
 
   return (
     <TouchableOpacity
       style={[
         styles.base,
         row ? styles.row : styles.bar,
+        row && { height: rowHeight, paddingHorizontal: ADD_MISSING_WORD_PADDING_H },
         { backgroundColor: palette.buttonPrimary },
         disabled && styles.disabled,
         style,
@@ -55,9 +68,6 @@ export default function AddWordButton({
           { color: palette.buttonPrimaryText },
         ]}
         numberOfLines={1}
-        adjustsFontSizeToFit={row}
-        minimumFontScale={row ? 0.55 : 1}
-        maxFontSizeMultiplier={row ? 1 : undefined}
       >
         {label}
       </Text>
@@ -78,11 +88,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
   },
   row: {
-    height: 44,
-    minWidth: 44,
-    flexShrink: 1,
+    flexShrink: 0,
     marginLeft: 'auto',
-    paddingHorizontal: 6,
   },
   disabled: {
     opacity: 0.4,
@@ -91,6 +98,7 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.interSemiBold,
     fontWeight: 'normal',
     includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   barLabel: {
     fontSize: 16,

@@ -394,7 +394,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   modeToggle: {
-    flexShrink: 0,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
 
   chipScroll: { flexGrow: 0, marginTop: 15 },
