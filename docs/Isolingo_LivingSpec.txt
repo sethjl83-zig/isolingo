@@ -116,7 +116,7 @@ Study a Topic Screen
 
 Header: "Study a Topic"
 Shows all approved categories plus "Basic Words" (combines basic nouns, basic verbs, basic adjectives, basic adverbs)
-Each topic's icon, color, and light well come from one shared lookup, also used on My Lists. Body's icon is a standing figure in #5DB0FA. The arms angle outward from the shoulders, and the legs stay apart by about 2 points from the crotch to the feet. Culture's icon is #2E9CB0 on a well of #E6F4F7. On this screen the well is 56 points, and the icon sizes are unchanged.
+Each topic's icon, color, and light well come from one shared lookup, also used on My Lists. Body's icon is the filled Ionicons glyph "body", in #FF6F91 on a well of #FFEEF2. The arms and legs are spread. It is drawn at 36 points so the painted figure is about 36 points tall, centered in the well, and it fits the 44-point and 56-point wells. The Ionicons font loads with the other app fonts before the first screen. Culture's icon is #2E9CB0 on a well of #E6F4F7. On this screen the well is 56 points, and the icon sizes are unchanged.
 Each topic shows its word count for the current language. Topics the user already has are still shown
 Topics with zero words are visible but dimmed and non-tappable
 Tapping one topic continues. There is no multi-select

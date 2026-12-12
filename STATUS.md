@@ -47,6 +47,9 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-11: The Body topic icon is the filled Ionicons "body" glyph, in #FF6F91 on #FFEEF2. The arms and legs are spread. The painted figure is about 36 points tall and fits the 44- and 56-point wells. The Ionicons font loads before the first screen.
+- 2026-12-11: The Body topic icon is the Material Icons "man" glyph, in #FF6F91 on #FFEEF2, about 36 points tall. The View drawing is gone. The icon font loads before the first screen.
+- 2026-12-11: The Body topic icon is a standing figure in #FF6F91 on #FFEEF2. The arms hang straight down and the leg gap runs up to the crotch. Both gaps are 2 points.
 - 2026-12-11: Add Missing Word matches the Target/English chip height and has 14 points of side padding. The label stays full size. Tight rows tighten the chips first. A 320-point-wide phone fits at normal text size. At 1.15 and 1.3 that width is too narrow for the full labels.
 - 2026-12-11: The selected direction-slider label is centered on the same baseline as the unselected labels. It is no longer stretched to the pill height.
 - 2026-12-11: homard is aspirated h. The card accepts "le homard" and "mon homard", and rejects "l'homard" with no gender hint. No other h-initial noun changed.
