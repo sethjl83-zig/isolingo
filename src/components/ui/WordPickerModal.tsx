@@ -28,7 +28,7 @@ export default function WordPickerModal({
       onRequestClose={onDismiss}
     >
       <View style={styles.frame}>
-      <CenteredOverlay onBackdropPress={onDismiss} inModal>
+      <CenteredOverlay onBackdropPress={onDismiss} inModal closesKeyboard>
           <Text style={styles.title}>{title}</Text>
 
           <View style={styles.options}>

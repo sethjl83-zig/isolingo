@@ -56,3 +56,52 @@ export function overlayCardTop(input: OverlayPlacementInput): number {
   const visible = Math.min(Math.max(0, input.cardHeight), bandHeight)
   return top + (bandHeight - visible) / 2
 }
+
+export type PopupPlacementInput = OverlayPlacementInput & {
+  /** This popup closes the keyboard, so the card uses the keyboard-down center. */
+  closesKeyboard: boolean
+  /**
+   * Window height last seen with the keyboard down.
+   * Android resize makes the live window short until the keyboard finishes closing.
+   */
+  restingWindowHeight: number
+}
+
+/**
+ * Window and keyboard values for one frame.
+ * A popup that closes the keyboard ignores the keyboard and, when Android has
+ * already shrunk the window, uses the full window it will have once that closes.
+ */
+export function overlayFrameForPopup(input: PopupPlacementInput): {
+  screenHeight: number
+  windowHeight: number
+  keyboardHeight: number
+} {
+  if (!input.closesKeyboard) {
+    return {
+      screenHeight: input.screenHeight,
+      windowHeight: input.windowHeight,
+      keyboardHeight: input.keyboardHeight,
+    }
+  }
+  const remembered = Math.max(input.windowHeight, input.restingWindowHeight)
+  const androidStillShrunk =
+    input.keyboardHeight > 0 &&
+    input.screenHeight > input.windowHeight &&
+    input.screenHeight > remembered
+  const full = androidStillShrunk ? input.screenHeight : remembered
+  return { screenHeight: full, windowHeight: full, keyboardHeight: 0 }
+}
+
+/** Card top for this frame. Closing the keyboard matches the keyboard-down top. */
+export function overlayCardTopForPopup(input: PopupPlacementInput): number {
+  const frame = overlayFrameForPopup(input)
+  return overlayCardTop({
+    screenHeight: frame.screenHeight,
+    windowHeight: frame.windowHeight,
+    insetTop: input.insetTop,
+    insetBottom: input.insetBottom,
+    keyboardHeight: frame.keyboardHeight,
+    cardHeight: input.cardHeight,
+  })
+}

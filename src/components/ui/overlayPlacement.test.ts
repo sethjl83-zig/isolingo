@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { keyboardOverlapInWindow, overlayBand, overlayCardTop } from './overlayPlacement.ts'
+import { keyboardOverlapInWindow, overlayBand, overlayCardTop, overlayCardTopForPopup } from './overlayPlacement.ts'
 
 const CARD = 300
 
@@ -64,3 +64,62 @@ assert.equal(
 )
 const notResized = keyboardOverlapInWindow(915, 915, 320)
 assert.equal(notResized, 320, 'a full Android window still subtracts the keyboard')
+
+const CARD_H = 300
+const ios = { screenHeight: 852, windowHeight: 852, insetTop: 59, insetBottom: 34, cardHeight: CARD_H }
+const androidOpen = { screenHeight: 915, windowHeight: 595, insetTop: 48, insetBottom: 24, cardHeight: CARD_H, keyboardHeight: 320 }
+const androidClosed = { screenHeight: 915, windowHeight: 915, insetTop: 48, insetBottom: 24, cardHeight: CARD_H, keyboardHeight: 0 }
+
+/** Popups that can open while a typing field is focused. */
+const popups: { name: string; closesKeyboard: boolean }[] = [
+  { name: 'Deck Options', closesKeyboard: true },
+  { name: 'Choose Words to Remove', closesKeyboard: true },
+  { name: 'Discard your selection', closesKeyboard: true },
+  { name: 'Your Deck Is Small', closesKeyboard: true },
+  { name: 'Your Deck Is Empty', closesKeyboard: true },
+  { name: 'This list has no words', closesKeyboard: true },
+  { name: 'Which word picker', closesKeyboard: true },
+  { name: 'Remove confirmation', closesKeyboard: false },
+  { name: 'Replace confirmation', closesKeyboard: false },
+  { name: 'Pause confirmation', closesKeyboard: false },
+  { name: 'Frequency', closesKeyboard: false },
+  { name: 'Vocab bank remove or save', closesKeyboard: false },
+  { name: 'Add Missing Word validation', closesKeyboard: false },
+]
+
+for (const popup of popups) {
+  const closed = overlayCardTopForPopup({
+    ...ios,
+    keyboardHeight: 0,
+    closesKeyboard: popup.closesKeyboard,
+    restingWindowHeight: ios.windowHeight,
+  })
+  const firstFrame = overlayCardTopForPopup({
+    ...ios,
+    keyboardHeight: 336,
+    closesKeyboard: popup.closesKeyboard,
+    restingWindowHeight: ios.windowHeight,
+  })
+  const androidFirst = overlayCardTopForPopup({
+    ...androidOpen,
+    closesKeyboard: popup.closesKeyboard,
+    restingWindowHeight: androidClosed.windowHeight,
+  })
+  const androidAfter = overlayCardTopForPopup({
+    ...androidClosed,
+    closesKeyboard: popup.closesKeyboard,
+    restingWindowHeight: androidClosed.windowHeight,
+  })
+  if (popup.closesKeyboard) {
+    assert.equal(firstFrame, closed, `${popup.name} iOS first frame matches keyboard down`)
+    assert.equal(androidFirst, androidAfter, `${popup.name} Android first frame matches keyboard down`)
+  } else {
+    assert.ok(firstFrame < closed, `${popup.name} stays above the iOS keyboard`)
+    assert.equal(
+      androidFirst,
+      overlayCardTop({ ...androidOpen, cardHeight: CARD_H }),
+      `${popup.name} still uses the resized Android window`,
+    )
+  }
+}
+console.log('popup keyboard placement ok')

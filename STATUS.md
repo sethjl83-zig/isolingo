@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-12: Sheets that close the keyboard, including Deck Options and Your Deck Is Small, open at the full-screen center on the first frame. Sheets that leave the keyboard open still center above it.
 - 2026-12-12: Direction resets its deck when the route list changes, and a saved-deck read waits for pending writes. A second tap cannot open another list. Add Words stays disabled when nothing can be added. Trash shows "Word removed." Creating a list from My Lists does not ask for a deck size.
 - 2026-12-12: Launch-blocking deck investigation only. No app code changed. The deck builder does not mix lists. A reused Direction screen and a storage read that beats the write queue can keep the previous deck. Add Words can no-op after words were removed this session. Save Changes tracks frequency only. Adding a list from My Vocabulary opens Deck Size even when study does not start.
 - 2026-12-11: The Body topic icon is the filled Ionicons "body" glyph, in #FF6F91 on #FFEEF2. The arms and legs are spread. The painted figure is about 36 points tall and fits the 44- and 56-point wells. The Ionicons font loads before the first screen.

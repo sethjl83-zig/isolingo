@@ -97,7 +97,7 @@ function DeckNoticeDialog({
       onRequestClose={blocking ? () => {} : onKeep}
     >
       <View style={styles.modalFrame}>
-        <CenteredOverlay inModal onBackdropPress={blocking ? undefined : onKeep}>
+        <CenteredOverlay inModal closesKeyboard onBackdropPress={blocking ? undefined : onKeep}>
             {notice === 'no-words' ? (
               <Text style={styles.dialogMessage}>
                 This list has no words available. Add words in My Lists.
@@ -254,7 +254,7 @@ function DeckOptionsSheet({
   if (shrinkSize !== null) {
     return (
       <>
-      <CenteredOverlay onBackdropPress={() => requestLeave('close')}>
+      <CenteredOverlay closesKeyboard onBackdropPress={() => requestLeave('close')}>
         <View style={styles.shrinkSheet}>
           <Text style={styles.dialogTitle}>Choose Words to Remove</Text>
           <Text style={styles.dialogMessage}>
@@ -326,7 +326,7 @@ function DeckOptionsSheet({
         </View>
       </CenteredOverlay>
       {discardAction ? (
-        <CenteredOverlay zIndex={21} onBackdropPress={() => setDiscardAction(null)}>
+        <CenteredOverlay zIndex={21} closesKeyboard onBackdropPress={() => setDiscardAction(null)}>
           <View style={styles.discardCopy}>
             <Text style={styles.dialogTitle}>Discard your selection?</Text>
             <View style={styles.dialogActions}>
@@ -355,7 +355,7 @@ function DeckOptionsSheet({
   }
 
   return (
-    <CenteredOverlay onBackdropPress={onDismiss}>
+    <CenteredOverlay closesKeyboard onBackdropPress={onDismiss}>
       <View style={styles.deckOptionsBody}>
         <Text style={styles.dialogTitle}>Deck Options</Text>
         {showSizes ? (

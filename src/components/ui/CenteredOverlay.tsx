@@ -9,8 +9,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmationBannerSlot } from './ConfirmationBanner';
-import { getKeyboardInset, subscribeKeyboardInset, syncKeyboardInset } from './keyboardInsets';
-import { OVERLAY_EDGE, overlayBand } from './overlayPlacement';
+import { getKeyboardInset, getRestingWindowHeight, noteRestingWindowHeight, subscribeKeyboardInset, syncKeyboardInset } from './keyboardInsets';
+import { OVERLAY_EDGE, overlayBand, overlayFrameForPopup } from './overlayPlacement';
 
 const SHEET_MAX_WIDTH = 340;
 
@@ -22,20 +22,27 @@ type Props = {
   zIndex?: number;
   /** A native modal covers the root banner, so the banner is drawn here too. */
   inModal?: boolean;
+  /**
+   * This popup closes the keyboard. Center it on the full screen from the
+   * first frame and ignore the keyboard height.
+   */
+  closesKeyboard?: boolean;
 };
 
 /**
  * Shared frame for every sheet and dialog. The card is centered in the safe
- * area. On iOS, an open keyboard shortens that area, including when the
- * keyboard was already up before this frame mounted. Android resize shrinks
- * the window; the keyboard is subtracted only for the part that still covers
- * that window. A plain view, never a Modal.
+ * area. A sheet that leaves the keyboard open centers above it. On iOS that
+ * shortens the area. Android resize already shortens the window, and the
+ * keyboard is subtracted only for the part that still covers it. A sheet that
+ * closes the keyboard ignores that height and centers on the full screen from
+ * the first frame. A plain view, never a Modal.
  */
 export default function CenteredOverlay({
   children,
   onBackdropPress,
   zIndex = 20,
   inModal = false,
+  closesKeyboard = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -48,6 +55,10 @@ export default function CenteredOverlay({
     syncKeyboardInset();
   }, []);
 
+  useEffect(() => {
+    if (keyboard.height === 0) noteRestingWindowHeight(windowHeight);
+  }, [keyboard.height, windowHeight]);
+
   const measure = () => {
     scrimRef.current?.measureInWindow((_x, y, _w, height) => {
       const next = { y: Math.round(y), height: Math.round(height) };
@@ -57,17 +68,31 @@ export default function CenteredOverlay({
 
   // Band is in window coordinates. The scrim may already sit below the status
   // bar, so only the part of the band that falls inside the scrim is padding.
+  // A popup that closes the keyboard ignores that height and uses the full
+  // window, including when Android has not grown the window back yet.
   const screenHeight = Dimensions.get('screen').height;
-  const band = overlayBand({
+  const layout = overlayFrameForPopup({
+    closesKeyboard,
     screenHeight,
     windowHeight,
+    restingWindowHeight: getRestingWindowHeight(),
+    keyboardHeight: keyboard.height,
     insetTop: insets.top,
     insetBottom: insets.bottom,
-    keyboardHeight: keyboard.height,
+    cardHeight: 0,
   });
-  const paddingTop = Math.max(0, band.top - frame.y);
-  const paddingBottom = Math.max(0, frame.y + frame.height - band.bottom);
-  const available = Math.max(0, frame.height - paddingTop - paddingBottom);
+  const band = overlayBand({
+    screenHeight: layout.screenHeight,
+    windowHeight: layout.windowHeight,
+    insetTop: insets.top,
+    insetBottom: insets.bottom,
+    keyboardHeight: layout.keyboardHeight,
+  });
+  const frameY = closesKeyboard ? 0 : frame.y;
+  const frameHeight = closesKeyboard ? layout.windowHeight : frame.height;
+  const paddingTop = Math.max(0, band.top - frameY);
+  const paddingBottom = Math.max(0, frameY + frameHeight - band.bottom);
+  const available = Math.max(0, frameHeight - paddingTop - paddingBottom);
   const sheetWidth = Math.min(SHEET_MAX_WIDTH, windowWidth - OVERLAY_EDGE * 2);
   const sheetHeight = contentHeight > 0 ? Math.min(contentHeight, available) : undefined;
 
@@ -82,7 +107,13 @@ export default function CenteredOverlay({
       <Pressable style={StyleSheet.absoluteFill} onPress={onBackdropPress} />
       <View
         pointerEvents="box-none"
-        style={[styles.center, { paddingTop, paddingBottom }]}
+        style={[
+          styles.center,
+          closesKeyboard
+            ? { position: 'absolute', top: 0, left: 0, right: 0, height: layout.windowHeight }
+            : null,
+          { paddingTop, paddingBottom },
+        ]}
       >
         <ScrollView
           style={[

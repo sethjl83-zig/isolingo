@@ -18,6 +18,16 @@ type Snapshot = { height: number; visible: boolean }
 
 let snapshot: Snapshot = { height: 0, visible: false }
 let lastMeasured = 0
+/** Tallest window height seen while the keyboard was down. */
+let restingWindowHeight = 0
+
+export function noteRestingWindowHeight(height: number) {
+  if (height > restingWindowHeight) restingWindowHeight = height
+}
+
+export function getRestingWindowHeight(): number {
+  return restingWindowHeight
+}
 const listeners = new Set<() => void>()
 let started = false
 
@@ -83,6 +93,7 @@ export function syncKeyboardInset() {
     })
     return
   }
+  noteRestingWindowHeight(Dimensions.get('window').height)
   publish({ height: 0, visible: false })
 }
 
@@ -96,6 +107,7 @@ function onFrame(event: KeyboardEvent, kind: 'show' | 'hide' | 'change', settle:
   // willHide reports the keyboard off screen while it is still covering the buttons.
   // A did-event is the one that clears the height.
   if (kind === 'hide' ? settle : settle && height <= 0) {
+    noteRestingWindowHeight(Dimensions.get('window').height)
     publish({ height: 0, visible: false })
   }
 }
