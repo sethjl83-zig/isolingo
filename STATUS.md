@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-13: Target-to-English sense labels show only when another entry has the same lemma. A unique lemma no longer shows a label just because the English gloss overlaps. English-to-target labels are unchanged.
 - 2026-12-13: Spanish feminine nouns that take el show "Special case: see more." in the hint strip once the answer is revealed. The link opens a sheet that stays above the keyboard. la agua does not show (wrong gender).
 - 2026-12-13: Topic icons show on Choose What to Study and the Add Missing Word checklist, using the same drawing as My Lists. The Choose What to Study back chevron and Android back slide to the dashboard.
 - 2026-12-13: Home pops back to the dashboard already on the stack, with the same back transition as Exit Study. The dashboard is the only screen left. The back chevron and the iOS swipe are unchanged.

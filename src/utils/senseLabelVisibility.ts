@@ -57,9 +57,36 @@ function indexFor(language: string): SenseLabelIndex {
 }
 
 /**
- * True when another entry shares this word's primary English gloss or its lemma.
+ * True when another entry shares this word's lemma.
  * Words in the vocabulary file use that file's counts. A word that is not in the
  * file is also compared with the user's lists. The word's own id does not count.
+ * Comparison is lemmaKey: trimmed and lowercased. Accents stay.
+ */
+export function sharesLemmaWithAnother(
+  item: VocabItem,
+  language: string,
+  listItems: readonly VocabItem[] = [],
+): boolean {
+  const index = indexFor(language);
+  const lemma = lemmaKey(item);
+  if (!lemma) return false;
+
+  if (index.ids.has(item.id)) {
+    return (index.lemmaCounts.get(lemma) ?? 0) > 1;
+  }
+
+  if ((index.lemmaCounts.get(lemma) ?? 0) >= 1) return true;
+  for (const other of listItems) {
+    if (!other?.id || other.id === item.id) continue;
+    if (lemmaKey(other) === lemma) return true;
+  }
+  return false;
+}
+
+/**
+ * True when another entry shares this word's primary English gloss or its lemma.
+ * Target-to-English cards no longer use the gloss half. The topic hide table still
+ * treats a shared gloss as a reason to keep a label.
  */
 export function sharesSenseWithAnother(
   item: VocabItem,

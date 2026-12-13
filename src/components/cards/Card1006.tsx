@@ -35,7 +35,7 @@ import SessionHeader from './SessionHeader';
 import { playCorrect, playIncorrect } from '@/src/utils/soundPlayer';
 import {
   sharesEnglishPromptWithAnother,
-  sharesSenseWithAnother,
+  sharesLemmaWithAnother,
 } from '@/src/utils/senseLabelVisibility';
 import { hiddenSenseLabelIds, type TopicSenseList } from '@/src/utils/topicSenseLabels';
 import { useAppContext } from '@/src/context/AppContext';
@@ -373,12 +373,13 @@ export default function Card1006({
       : null;
 
   // ── Sense label subtitle (shown beneath prompt when present) ─────────────────
-  // English-to-target: the prompt text itself must be shared. Target-to-English
-  // still uses a gloss or lemma clash. The topic hide table applies to both.
+  // English-to-target: the prompt text itself must be shared. Target-to-English:
+  // the lemma itself must be shared. A shared English gloss is not enough.
+  // The topic hide table applies to both.
   const senseClashes =
     card.direction === 'native_to_target'
       ? sharesEnglishPromptWithAnother(card.item, language, listItems)
-      : sharesSenseWithAnother(card.item, language, listItems);
+      : sharesLemmaWithAnother(card.item, language, listItems);
   const senseLabel =
     senseClashes && !hiddenSenseIds.has(card.item.id)
       ? usableSenseLabel(card.item.senseLabel)
