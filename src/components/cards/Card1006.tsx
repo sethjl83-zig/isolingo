@@ -29,6 +29,7 @@ import GenderTile from '../ui/GenderTile';
 import StudyButton from '../ui/StudyButton';
 import CorrectText from '../ui/CorrectText';
 import FeedbackNote from '../ui/FeedbackNote';
+import ConfirmSheet from '../ui/ConfirmSheet';
 import StudyCardLayout, { useStudyKeyboardOpen } from './StudyCardLayout';
 import SessionHeader from './SessionHeader';
 import { playCorrect, playIncorrect } from '@/src/utils/soundPlayer';
@@ -69,6 +70,13 @@ import {
   shouldShowTypoHintForGermanNoun,
   targetToNativeFirstMiss,
 } from '@/src/engines/validationEngine';
+import {
+  SPANISH_STRESSED_A_BODY,
+  SPANISH_STRESSED_A_LINK,
+  SPANISH_STRESSED_A_NOTE,
+  SPANISH_STRESSED_A_TITLE,
+  showsSpanishStressedANote,
+} from '@/src/engines/spanishStressedANote';
 
 const GENDERS: Gender[] = ['masculine', 'feminine', 'neuter'];
 
@@ -143,6 +151,7 @@ export default function Card1006({
   const [cardState, setCardState] = useState<CardState>('typing');
   const [alsoCorrect, setAlsoCorrect] = useState<string[]>([]);
   const [showTypoHint, setShowTypoHint] = useState(false);
+  const [stressedAOpen, setStressedAOpen] = useState(false);
   const attemptRef = useRef(0);
   const inputRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -155,6 +164,7 @@ export default function Card1006({
     setCardState('typing');
     setAlsoCorrect([]);
     setShowTypoHint(false);
+    setStressedAOpen(false);
     attemptRef.current = 0;
     essentialBottom.current = 0;
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -450,8 +460,22 @@ export default function Card1006({
         )
       : [];
 
-  const feedbackExtra =
-    cardState === 'correct' && alsoCorrect.length > 0
+  const answerRevealed =
+    cardState === 'correct' ||
+    cardState === 'incorrect_final' ||
+    cardState === 'flipped';
+  const stressedANote =
+    answerRevealed &&
+    showsSpanishStressedANote({
+      language,
+      direction: card.direction,
+      determinerType: card.determinerType,
+      lemma: card.item.lemma,
+    });
+
+  const feedbackExtra = stressedANote
+    ? null
+    : cardState === 'correct' && alsoCorrect.length > 0
       ? `Also accepted: ${alsoCorrect.join(', ')}`
       : germanErrorHints.length > 0
         ? germanErrorHints.join(' ')
@@ -471,7 +495,9 @@ export default function Card1006({
       singleLine
       reserveNote
       visible={feedbackShown}
-      note={feedbackExtra}
+      note={stressedANote ? SPANISH_STRESSED_A_NOTE : feedbackExtra}
+      noteLink={stressedANote ? SPANISH_STRESSED_A_LINK : null}
+      onNoteLink={stressedANote ? () => setStressedAOpen(true) : undefined}
       style={[studyChrome.feedbackSlot, keyboardOpen && styles.feedbackKeyboard]}
     >
       {cardState === 'correct' ? (
@@ -498,6 +524,7 @@ export default function Card1006({
       : 'Type the full phrase';
 
   return (
+    <>
     <StudyCardLayout
       style={{ backgroundColor: palette.background }}
       words={[{ id: card.item.id, lemma: card.item.lemma }]}
@@ -686,6 +713,15 @@ export default function Card1006({
       </ScrollView>
       </View>
     </StudyCardLayout>
+    {stressedAOpen ? (
+      <ConfirmSheet
+        title={SPANISH_STRESSED_A_TITLE}
+        message={SPANISH_STRESSED_A_BODY}
+        buttons={[{ label: 'Got it' }]}
+        onDismiss={() => setStressedAOpen(false)}
+      />
+    ) : null}
+    </>
   );
 }
 

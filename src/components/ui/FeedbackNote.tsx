@@ -4,6 +4,7 @@ import {
   Image,
   PixelRatio,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -40,6 +41,9 @@ interface Props {
   /** Production. The strip under the box stays reserved even when blank. */
   reserveNote?: boolean;
   note?: string | null;
+  /** Phrase inside note that opens a sheet. The strip height stays the same. */
+  noteLink?: string | null;
+  onNoteLink?: () => void;
   /** False keeps the empty slot. The message fills that same slot. */
   visible?: boolean;
 }
@@ -52,6 +56,8 @@ export default function FeedbackNote({
   singleLine,
   reserveNote,
   note,
+  noteLink,
+  onNoteLink,
   visible = true,
 }: Props) {
   const correct = tone === 'correct';
@@ -84,20 +90,39 @@ export default function FeedbackNote({
   return (
     <View style={style}>
       {visible ? box : <View style={{ height: boxHeight }} />}
-      {reserveNote ? <NoteSlot text={note} /> : null}
+      {reserveNote ? <NoteSlot text={note} linkLabel={noteLink} onLink={onNoteLink} /> : null}
     </View>
   );
 }
 
-function NoteSlot({ text }: { text?: string | null }) {
+function NoteSlot({
+  text,
+  linkLabel,
+  onLink,
+}: {
+  text?: string | null;
+  linkLabel?: string | null;
+  onLink?: () => void;
+}) {
   return (
     <View style={[styles.slot, { height: feedbackStripHeight() }]}>
-      {text ? <FeedbackExtra text={text} /> : null}
+      {text ? <FeedbackExtra text={text} linkLabel={linkLabel} onLink={onLink} /> : null}
     </View>
   );
 }
 
-function FeedbackExtra({ text }: { text: string }) {
+/** 18-point line plus this slop is at least 44 points, without growing the strip. */
+const LINK_HIT_SLOP = { top: 16, bottom: 16, left: 12, right: 12 };
+
+function FeedbackExtra({
+  text,
+  linkLabel,
+  onLink,
+}: {
+  text: string;
+  linkLabel?: string | null;
+  onLink?: () => void;
+}) {
   const scheme = useColorScheme();
   const palette = Colors[scheme === 'dark' ? 'dark' : 'light'];
   const opacity = useRef(new Animated.Value(0)).current;
@@ -111,6 +136,15 @@ function FeedbackExtra({ text }: { text: string }) {
     }).start();
   }, [opacity, text]);
 
+  const textStyle = [
+    styles.extraText,
+    { color: palette.subtext },
+    Platform.OS === 'android' ? styles.androidText : null,
+  ];
+  const linkAt = linkLabel && onLink ? text.indexOf(linkLabel) : -1;
+  const before = linkAt >= 0 && linkLabel ? text.slice(0, linkAt) : '';
+  const after = linkAt >= 0 && linkLabel ? text.slice(linkAt + linkLabel.length) : '';
+
   return (
     <Animated.View
       style={[
@@ -122,15 +156,22 @@ function FeedbackExtra({ text }: { text: string }) {
         },
       ]}
     >
-      <Text
-        style={[
-          styles.extraText,
-          { color: palette.subtext },
-          Platform.OS === 'android' ? styles.androidText : null,
-        ]}
-      >
-        {text}
-      </Text>
+      {linkAt >= 0 && linkLabel && onLink ? (
+        <View style={styles.extraRow}>
+          {before ? <Text style={textStyle}>{before}</Text> : null}
+          <Pressable
+            onPress={onLink}
+            hitSlop={LINK_HIT_SLOP}
+            accessibilityRole="link"
+            accessibilityLabel={linkLabel}
+          >
+            <Text style={[textStyle, styles.link]}>{linkLabel}</Text>
+          </Pressable>
+          {after ? <Text style={textStyle}>{after}</Text> : null}
+        </View>
+      ) : (
+        <Text style={textStyle} numberOfLines={1}>{text}</Text>
+      )}
     </Animated.View>
   );
 }
@@ -166,11 +207,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     justifyContent: 'center',
   },
+  extraRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   extraText: {
     fontFamily: HomeFonts.interRegular,
     fontWeight: 'normal',
     fontSize: 13,
     lineHeight: 18,
+  },
+  link: {
+    color: '#5E51A4',
+    textDecorationLine: 'underline',
   },
   androidText: { includeFontPadding: false },
 });
