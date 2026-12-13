@@ -13,7 +13,9 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useNavigation } from '@react-navigation/native';
-import { goHome } from '@/src/navigation/goHome';
+import { goHome, planStudyListBack } from '@/src/navigation/goHome';
+import { TopicIcon } from '@/src/components/lists/TopicIcon';
+import { LIST_ICON_WELL, listRowTopicKey } from '@/src/components/lists/listTopicIcon';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
@@ -105,10 +107,14 @@ export default function SelectStudyListScreen() {
   const navigation = useNavigation();
 
   const handleBack = useCallback(() => {
-    // Navigate to dashboard, popping any intermediate creation screens from
-    // the stack (router.navigate pops to an existing ancestor route).
-    router.navigate('/dashboard' as never);
-  }, [router]);
+    const state = navigation.getState();
+    const plan = planStudyListBack(state?.routes ?? [], state?.index ?? 0);
+    if (plan === 'back') {
+      router.back();
+      return;
+    }
+    goHome(navigation);
+  }, [navigation, router]);
 
   const handleHome = useCallback(() => {
     goHome(navigation);
@@ -175,6 +181,7 @@ export default function SelectStudyListScreen() {
                 disabled={disabled}
               >
                 <View style={[styles.card, { borderColor: palette.listCardBorder }]}>
+                  <TopicIcon topicKey={listRowTopicKey(pool)} wellSize={LIST_ICON_WELL.row} />
                   <View style={styles.poolInfo}>
                     <Text
                       style={[styles.poolName, disabled && styles.poolNameDisabled]}
@@ -288,7 +295,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   rowDisabled: { opacity: 0.45 },
-  poolInfo: { flex: 1, gap: 6 },
+  poolInfo: { flex: 1, minWidth: 0, gap: 6 },
   poolName: {
     fontFamily: HomeFonts.interSemiBold,
     fontSize: 18,

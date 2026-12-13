@@ -22,6 +22,8 @@ import StudyButton from '@/src/components/ui/StudyButton';
 import AddWordButton from '@/src/components/ui/AddWordButton';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
+import { TopicIcon } from '@/src/components/lists/TopicIcon';
+import { LIST_ICON_WELL, listRowTopicKey } from '@/src/components/lists/listTopicIcon';
 import { holdBuildYourOwnWord } from './build-your-own';
 import { queueAddedWordsNote, syncListDecks } from '@/src/utils/listDeckLaunch';
 
@@ -140,6 +142,7 @@ function PoolCheckRow({
           <Image source={checkIcon} style={styles.checkIcon} accessibilityIgnoresInvertColors />
         )}
       </View>
+      <TopicIcon topicKey={listRowTopicKey(pool)} wellSize={LIST_ICON_WELL.checklist} />
       <Text style={styles.poolName} numberOfLines={1}>
         {pool.name}
       </Text>
@@ -652,12 +655,15 @@ const styles = StyleSheet.create({
   checkIcon: { width: 13, height: 13 },
   poolName: {
     flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
     fontFamily: HomeFonts.jakartaMedium,
     fontWeight: 'normal',
     fontSize: 14.8,
     color: '#25262B',
   },
   poolCount: {
+    flexShrink: 0,
     fontFamily: HomeFonts.interMedium,
     fontWeight: 'normal',
     fontSize: 13,

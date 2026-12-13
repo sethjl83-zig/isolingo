@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { goHome, planGoHome, type HomeRoute } from './goHome.ts';
+import { goHome, planGoHome, planStudyListBack, type HomeRoute } from './goHome.ts';
 
 function route(name: string, key = name): HomeRoute {
   return { key, name, params: { screen: name } };
@@ -30,6 +30,23 @@ assert.deepEqual(planGoHome([dashboard, choose, pushedDashboard], 2), {
   kind: 'pop',
   route: dashboard,
 });
+
+assert.equal(planStudyListBack([dashboard, choose], 1), 'back');
+assert.equal(planStudyListBack([dashboard, choose, direction], 1), 'home');
+assert.equal(planStudyListBack([dashboard], 0), 'home');
+
+const chooseBack: { payload?: { index?: number; routes?: HomeRoute[] } }[] = [];
+const chooseState = { index: 1, routes: [dashboard, choose] };
+assert.equal(planStudyListBack(chooseState.routes, chooseState.index), 'back');
+goHome({
+  getState: () => ({ index: 1, routes: [dashboard, route('add-list', 'add'), choose] }),
+  dispatch: action => {
+    chooseBack.push(action as (typeof chooseBack)[number]);
+  },
+});
+assert.equal(chooseBack[0].payload?.routes?.length, 1);
+assert.equal(chooseBack[0].payload?.routes?.[0], dashboard);
+assert.equal(chooseBack[0].payload?.index, 0);
 
 assert.deepEqual(planGoHome([dashboard], 0), { kind: 'stay' });
 assert.deepEqual(planGoHome([choose], 0), { kind: 'replace-root' });

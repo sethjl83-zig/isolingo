@@ -1,6 +1,6 @@
 /**
- * One topic-icon lookup for Study a Topic and My Lists.
- * Study a Topic passes wellSize 56, which keeps the original sizes.
+ * One topic-icon lookup. Wells and the saved-list key rule live in listTopicIcon.
+ * A 44-point or larger well keeps these glyph sizes. A smaller well scales them.
  */
 import React from 'react';
 import { View, Image, StyleSheet } from 'react-native';
@@ -8,14 +8,15 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
+import {
+  BASIC_WORDS_KEY,
+  isKnownTopicIcon,
+  LIST_ICON_GLYPH,
+  listIconScale,
+} from '@/src/components/lists/listTopicIcon';
 
-export const BASIC_WORDS_KEY = '__basic_words__';
+export { BASIC_WORDS_KEY, isKnownTopicIcon, LIST_ICON_WELL } from '@/src/components/lists/listTopicIcon';
 
-const VECTOR_ICON_SIZE = 28;
-/** Ionicons "body". At 36 points the painted figure is about 36 points tall. */
-const BODY_GLYPH_SIZE = 36;
-/** Ascender-to-descender box, so the line holds the ink and stays centered. */
-const BODY_GLYPH_LINE = 37;
 const BODY_COLOR = '#FF6F91';
 const BODY_WELL = '#FFEEF2';
 
@@ -95,11 +96,6 @@ export const VECTOR_TOPIC_ICONS: Record<
   connectors: { name: 'link-variant', color: '#6F7378', background: '#EEEEEF' },
 };
 
-const KNOWN_TOPIC_KEYS = new Set([
-  ...Object.keys(CATEGORY_ICONS),
-  ...Object.keys(VECTOR_TOPIC_ICONS),
-]);
-
 function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -108,12 +104,8 @@ function capitalise(s: string): string {
 export function topicKeyForExactCuratedName(name: string): string | undefined {
   if (name === 'Basic Words') return BASIC_WORDS_KEY;
   const key = name.charAt(0).toLowerCase() + name.slice(1);
-  if (KNOWN_TOPIC_KEYS.has(key) && capitalise(key) === name) return key;
+  if (isKnownTopicIcon(key) && capitalise(key) === name) return key;
   return undefined;
-}
-
-export function isKnownTopicIcon(topicKey: string | undefined): boolean {
-  return !!topicKey && KNOWN_TOPIC_KEYS.has(topicKey);
 }
 
 function hexAlpha(hex: string, alpha: number) {
@@ -127,6 +119,7 @@ function hexAlpha(hex: string, alpha: number) {
 export function TopicIcon({ topicKey, wellSize }: { topicKey: string; wellSize: number }) {
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
+  const scale = listIconScale(wellSize);
   const vector = VECTOR_TOPIC_ICONS[topicKey];
   const image = CATEGORY_ICONS[topicKey] ?? BOOK_ICON;
   const wellColor = {
@@ -154,14 +147,14 @@ export function TopicIcon({ topicKey, wellSize }: { topicKey: string; wellSize: 
         {topicKey === 'body' ? (
           <Ionicons
             name="body"
-            size={BODY_GLYPH_SIZE}
+            size={LIST_ICON_GLYPH.body * scale}
             color={vector.color ?? BODY_COLOR}
-            style={styles.bodyGlyph}
+            style={[styles.bodyGlyph, { lineHeight: LIST_ICON_GLYPH.bodyLine * scale }]}
           />
         ) : (
           <MaterialCommunityIcons
             name={vector.name}
-            size={VECTOR_ICON_SIZE}
+            size={LIST_ICON_GLYPH.vector * scale}
             color={vector.color ?? palette.primary}
           />
         )}
@@ -193,7 +186,7 @@ export function TopicIcon({ topicKey, wellSize }: { topicKey: string; wellSize: 
     >
       <Image
         source={image.source}
-        style={{ width: image.width, height: image.height }}
+        style={{ width: image.width * scale, height: image.height * scale }}
         accessibilityIgnoresInvertColors
       />
     </View>
@@ -206,7 +199,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bodyGlyph: {
-    lineHeight: BODY_GLYPH_LINE,
     includeFontPadding: false,
     textAlignVertical: 'center',
   },

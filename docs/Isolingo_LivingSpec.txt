@@ -100,7 +100,7 @@ My Lists Screen
 Header: "My Lists"
 Persistent "Add List" button always visible
 Lists all existing pools for current language, each showing: name, word count, default badges (General Vocab / Gender), View/Edit button, Set as Default button, Delete button
-A list made from Study a Topic shows that topic's icon, in its color, on its light well, inside the 44-point row circle. The icon comes from the list's stored topic key, the same lookup Study a Topic uses. A list the learner built keeps the book icon. A topic key the lookup does not know also keeps the book icon. Renaming the list does not change the icon, because the key is stored apart from the name. The icon is the same in every language. There is no rename control in the app today.
+A list made from Study a Topic shows that topic's icon, in its color, on its light well, inside the 44-point row circle. The icon comes from the list's stored topic key, the same lookup Study a Topic uses. A list the learner built keeps the book icon. A topic key the lookup does not know also keeps the book icon. The book is that same component, not a separate drawing. Renaming the list does not change the icon, because the key is stored apart from the name. The icon is the same in every language. There is no rename control in the app today. The name stays on one line beside the icon.
 Empty state: friendly message when no pools exist
 Tapping Add List → Add List screen
 Tapping View/Edit → Vocab Bank Manager for that pool
@@ -116,7 +116,7 @@ Study a Topic Screen
 
 Header: "Study a Topic"
 Shows all approved categories plus "Basic Words" (combines basic nouns, basic verbs, basic adjectives, basic adverbs)
-Each topic's icon, color, and light well come from one shared lookup, also used on My Lists. Body's icon is the filled Ionicons glyph "body", in #FF6F91 on a well of #FFEEF2. The arms and legs are spread. It is drawn at 36 points so the painted figure is about 36 points tall, centered in the well, and it fits the 44-point and 56-point wells. The Ionicons font loads with the other app fonts before the first screen. Culture's icon is #2E9CB0 on a well of #E6F4F7. On this screen the well is 56 points, and the icon sizes are unchanged.
+Each topic's icon, color, and light well come from one shared lookup, also used on My Lists. Body's icon is the filled Ionicons glyph "body", in #FF6F91 on a well of #FFEEF2. The arms and legs are spread. It is drawn at 36 points so the painted figure is about 36 points tall, centered in the well, and it fits the 44-point and 56-point wells. The Ionicons font loads with the other app fonts before the first screen. Culture's icon is #2E9CB0 on a well of #E6F4F7. On this screen the well is the shared 56-point topic size, and the icon sizes are unchanged. The Ionicons and Material Community fonts load before the first screen, so Body and the other vector topics are drawn on the first frame.
 Each topic shows its word count for the current language. Topics the user already has are still shown
 Topics with zero words are visible but dimmed and non-tappable
 Tapping one topic continues. There is no multi-select
@@ -143,8 +143,8 @@ If launched from study mode tap: routes to Select Study List after creation
 Select Study List Screen
 
 Header: "Choose What to Study"
-Opened from Exit Study, the left control is Home. It pops back to the dashboard with the same back transition the other screens use when going back. On iOS the current screen slides off to the right. On Android it uses that platform's back transition: on Android 13 and later a short fade and a small move to the right, and on earlier Android a fade and a slight shrink. The dashboard is the only screen left, so a back swipe cannot reopen this screen. The back chevron, shown when this screen was not opened from Exit Study, is unchanged
-Shows all pools for the current language. Tapping one list continues it. A second tap while that open is in progress does nothing
+Opened from Exit Study, the left control is Home. It pops back to the dashboard with the same back transition the other screens use when going back. On iOS the current screen slides off to the right. On Android it uses that platform's back transition: on Android 13 and later a short fade and a small move to the right, and on earlier Android a fade and a slight shrink. The dashboard is the only screen left, so a back swipe cannot reopen this screen. The back chevron and Android back use that same return when anything other than the dashboard is underneath. When the dashboard is the screen directly underneath, they take one back step. Either way the dashboard is the only screen left. The iOS swipe-back gesture is unchanged
+Shows all pools for the current language. Each row uses the same topic icon as My Lists, in the shared 44-point well. A custom list and a list with no topic key use the book icon. The name stays on one line beside the icon. Tapping one list continues it. A second tap while that open is in progress does nothing
 General Vocab: shows total word count per pool
 Gender: shows noun count per pool; pools with zero nouns are greyed out and disabled
 A saved deck for that list and mode is loaded after both modes are brought in line with the list. Ten or fewer eligible words: the saved deck becomes every eligible word, in list order. More than ten, and a deck is already saved: words that are no longer eligible are removed from storage, and new words are not added. A deck longer than the list's chosen size is not cut down. No saved deck is left unset until the first draw. If every remaining id was removed, the stored deck is empty and stays empty
@@ -222,7 +222,7 @@ Accessible from Add Word, with that list already selected, and from Build Your O
 Fields: target language word, English translation, additional accepted English meanings (optional), additional accepted target language answers (optional), part of speech (dropdown), gender (if applicable), plural (if applicable), category (multi-select chips)
 "Save Word" uses the same filled 48-point add button and keeps that label. Cancel stays beside it
 Bare lemma only — no articles or determiners
-Pool selection section: multi-select checklist of user's existing pools for current language (must select at least one)
+Pool selection section: multi-select checklist of user's existing pools for current language (must select at least one). Each row uses the same topic icon as My Lists, in the shared 28-point well, scaled down from the 44-point drawing. A custom list and a list with no topic key use the book icon. The name stays on one line beside the icon and the word count. Build Your Own does not show this checklist
 Custom words are saved only to selected pools — never added to master vocab dataset. Each selected list's saved decks are updated the same way as Add Word. The confirmation banner shows on the screen you return to, for about 2.5 seconds
 If no pools exist: message prompts user to create a list first, Save button disabled
 

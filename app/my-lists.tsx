@@ -20,7 +20,8 @@ import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
 import { setAddListLaunchSource } from './add-list';
-import { isKnownTopicIcon, TopicIcon } from '@/src/components/lists/TopicIcon';
+import { TopicIcon } from '@/src/components/lists/TopicIcon';
+import { LIST_ICON_WELL, listRowTopicKey } from '@/src/components/lists/listTopicIcon';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 const plusIcon = require('@/assets/images/lists/plus.png');
@@ -68,8 +69,6 @@ const DEFAULT_OPTION_STYLE: Record<string, {
     fill: 'rgba(56,161,154,0.15)',
   },
 };
-
-const BOOK_ICON = require('@/assets/images/lists/icon-books.png');
 
 const HEADER_HEIGHT = 39;
 const SUBTITLE_GAP = 22;
@@ -226,10 +225,6 @@ export default function MyListsScreen() {
   const renderPool = ({ item: pool }: { item: Pool }) => {
     const isDefaultGeneral = defaultGeneralIds.includes(pool.id);
     const isDefaultGender  = defaultGenderIds.includes(pool.id);
-    const topicKey = pool.createdVia === 'curated' && isKnownTopicIcon(pool.topicKey)
-      ? pool.topicKey
-      : undefined;
-
     return (
       <View style={styles.cardShadow}>
         <View style={[styles.poolCard, { borderColor: palette.listCardBorder }]}>
@@ -238,17 +233,7 @@ export default function MyListsScreen() {
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.poolCardHeader}>
-            {topicKey ? (
-              <TopicIcon topicKey={topicKey} wellSize={44} />
-            ) : (
-              <View style={[styles.iconWell, { backgroundColor: hexAlpha(palette.listIconOrange, 0.12) }]}>
-                <Image
-                  source={BOOK_ICON}
-                  style={styles.bookIcon}
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
-            )}
+            <TopicIcon topicKey={listRowTopicKey(pool)} wellSize={LIST_ICON_WELL.row} />
             <View style={styles.poolCardInfo}>
               <Text style={styles.poolName} numberOfLines={1}>
                 {pool.name}
@@ -592,15 +577,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  iconWell: {
-    width: 44,
-    height: 44,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bookIcon: { width: 28, height: 28 },
-  poolCardInfo: { flex: 1, gap: 6 },
+  poolCardInfo: { flex: 1, minWidth: 0, gap: 6 },
   poolName: {
     fontFamily: HomeFonts.interSemiBold,
     fontSize: 18,

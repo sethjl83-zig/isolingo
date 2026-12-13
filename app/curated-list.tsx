@@ -22,6 +22,7 @@ import { deckSizeForNewList, resolveSingleListLaunch } from '@/src/utils/listDec
 import type { SingleListLaunch } from '@/src/utils/listDeckLaunch';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import { BASIC_WORDS_KEY, TopicIcon } from '@/src/components/lists/TopicIcon';
+import { LIST_ICON_WELL } from '@/src/components/lists/listTopicIcon';
 
 // ── Category config ───────────────────────────────────────────────────────────
 
@@ -235,7 +236,7 @@ export default function CuratedListScreen() {
         activeOpacity={isEmpty ? 1 : 0.75}
       >
         <View style={[styles.card, { borderColor: palette.listCardBorder }]}>
-          <TopicIcon topicKey={entry.key} wellSize={56} />
+          <TopicIcon topicKey={entry.key} wellSize={LIST_ICON_WELL.topic} />
           <View style={styles.rowInfo}>
             <Text style={[styles.rowName, isEmpty && { color: 'rgba(0,0,0,0.45)' }]}>
               {entry.displayName}
