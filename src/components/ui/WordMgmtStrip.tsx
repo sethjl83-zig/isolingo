@@ -10,6 +10,7 @@ import { useSessionWordMgmt } from '@/src/context/SessionWordMgmtContext';
 import WordFrequencyModal, { type WordFrequencyTarget } from './WordFrequencyModal';
 import WordPickerModal from './WordPickerModal';
 import ConfirmSheet from './ConfirmSheet';
+import { WORD_STRIP_KEYBOARD_GAP, WORD_STRIP_PAD_TOP_KEYBOARD } from './wordStripInset';
 
 const BUTTONS = [
   { id: 'remove', label: 'Remove', icon: require('@/assets/images/gameplay/remove.png') },
@@ -222,8 +223,8 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(210,232,215,0.8)',
   },
   stripKeyboard: {
-    paddingTop: 4,
-    paddingBottom: 0,
+    paddingTop: WORD_STRIP_PAD_TOP_KEYBOARD,
+    paddingBottom: WORD_STRIP_KEYBOARD_GAP,
   },
   btn: {
     flexDirection: 'row',

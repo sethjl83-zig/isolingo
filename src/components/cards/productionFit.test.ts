@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 
+import { KEYBOARD_OPEN_ROW_PAD, WORD_STRIP_KEYBOARD_GAP } from '@/src/components/ui/wordStripInset'
+
 import {
   PROMPT_SCALE_MIN,
   SENSE_LABEL_LINE_HEIGHT,
@@ -20,6 +22,10 @@ const scales = [1, 1.15, 1.3]
 function near(actual: number, expected: number) {
   assert.ok(Math.abs(actual - expected) < 0.02, `${actual} vs ${expected}`)
 }
+
+assert.equal(WORD_STRIP_KEYBOARD_GAP, 6)
+assert.equal(KEYBOARD_OPEN_ROW_PAD, 8)
+assert.equal(productionBottomHeight(1), 175)
 
 assert.equal(SENSE_LABEL_LINE_HEIGHT, 24)
 assert.equal(senseLabelLineHeight(1), 24)

@@ -191,7 +191,7 @@ Text input auto-focuses on card load
 Horizontal sweep transition between cards
 Correct answer triggers scale-pop animation on "Correct!" text
 No session end — infinite loop until user exits
-Word management buttons at bottom of each card: Remove, Replace, Frequency, Pause — all fully functional. They sit under Flip and Submit/Next and lift with those buttons when the keyboard is open. With the keyboard open the row drops its home-indicator padding and the space around its divider, and it sits on the keyboard. With the keyboard closed it keeps the bottom inset
+Word management buttons at bottom of each card: Remove, Replace, Frequency, Pause — all fully functional. They sit under Flip and Submit/Next and lift with those buttons when the keyboard is open. With the keyboard open the row drops its home-indicator padding. The buttons sit 6 points above the keyboard. Those 6 points come from the space between Flip/Submit and this row, so the cards above do not move and the scroll does not shrink. With the keyboard closed the row keeps its current position and the bottom inset
 Frequency opens an on-screen sheet, not a pop-up window, so the Production keyboard stays up. It uses the shared centered overlay, the same frame as Remove, Replace, and Pause. With the keyboard open it centers in the space above the keyboard. Tapping outside it, or Android Back, closes it and stays in the session. Done still saves the slider the same way. The word picker for Gender Matching and Word Relationships is a modal, so it closes the keyboard and centers on the full screen. The confirmations that follow stay above the keyboard
 
 Vocab Bank Manager

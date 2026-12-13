@@ -4,6 +4,7 @@
  * prompt shrink only when that stack does not fit, and only in that order.
  */
 import { keyboardOverlapInWindow } from '@/src/components/ui/overlayPlacement'
+import { ACTION_PAD_BOTTOM_KEYBOARD, KEYBOARD_OPEN_ROW_PAD } from '@/src/components/ui/wordStripInset'
 
 /** Line under the prompt. Text size scales it; a View does not, so callers multiply. */
 export const SENSE_LABEL_LINE_HEIGHT = 24
@@ -37,8 +38,8 @@ const HEADER_MARGIN = 6
 /** Bottom chrome while the keyboard is open. Matches FeedbackNote, the action bar, and the word row. */
 const FEEDBACK_MARGIN_KEYBOARD = 6
 const ACTION_HEIGHT = 48
-const ACTION_PAD_KEYBOARD = 4
-const STRIP_PAD_KEYBOARD = 4
+const ACTION_PAD_KEYBOARD = ACTION_PAD_BOTTOM_KEYBOARD
+const STRIP_PAD_KEYBOARD = KEYBOARD_OPEN_ROW_PAD - ACTION_PAD_BOTTOM_KEYBOARD
 const STRIP_BUTTON_PAD = 12
 const STRIP_BUTTON_BORDER = 2
 const STRIP_ICON = 14
