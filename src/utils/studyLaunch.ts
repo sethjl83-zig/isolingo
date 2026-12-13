@@ -1,7 +1,5 @@
 import type { Pool, PoolDeckSize } from '../types/pool';
 import type { StudyType } from '../types/state';
-import type { Language } from '../types/vocab';
-import { getDeckSizePref } from '../storage/deckSizePrefs';
 
 /** Minimum words required before the deck-size picker is shown. */
 export const MIN_DECK_SIZE_PICKER_COUNT = 10;
@@ -46,16 +44,6 @@ export function resolveDeckSizeForLaunch(
   }
 
   return { showDeckSizePicker: true, deckSize: null };
-}
-
-export async function getDeckSizeLaunchDecision(
-  language: Language,
-  studyType: StudyType,
-  poolIds: string[],
-  totalCount: number,
-): Promise<DeckSizeLaunchDecision> {
-  const saved = await getDeckSizePref(language, studyType, poolIds);
-  return resolveDeckSizeForLaunch(saved, totalCount);
 }
 
 /** Parse poolIds navigation params from expo-router (string JSON or string[]). */

@@ -300,8 +300,9 @@ export default function VocabBankScreen() {
         delete next[item.id];
         return next;
       });
+      showConfirmation('Word removed.');
     },
-    [pool, language, updatePool],
+    [pool, language, updatePool, showConfirmation],
   );
 
   useFocusEffect(

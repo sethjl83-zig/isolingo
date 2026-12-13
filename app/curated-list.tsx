@@ -195,16 +195,18 @@ export default function CuratedListScreen() {
 
       if (wordCount > 10 && !pool.deckSizeChosen) {
         const { source } = getAddListLaunchSource();
-        router.push({
-          pathname: '/deck-size',
-          params: {
-            poolIds: JSON.stringify([pool.id]),
-            totalCount: String(wordCount),
-            fromCreate: '1',
-            afterCreate: source === 'study_mode' ? 'launch' : 'my-lists',
-          },
-        } as never);
-        return;
+        if (source === 'study_mode') {
+          router.push({
+            pathname: '/deck-size',
+            params: {
+              poolIds: JSON.stringify([pool.id]),
+              totalCount: String(wordCount),
+              fromCreate: '1',
+              afterCreate: 'launch',
+            },
+          } as never);
+          return;
+        }
       }
 
       await continueWithList(pool);

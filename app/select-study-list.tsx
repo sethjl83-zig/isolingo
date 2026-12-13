@@ -6,7 +6,7 @@
  *
  * Back always returns to the Dashboard (not to intermediate creation screens).
  */
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useRef, useCallback } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -72,12 +72,12 @@ export default function SelectStudyListScreen() {
     [pools, isGender],
   );
 
-  const [isNavigating, setIsNavigating] = useState(false);
+  const navigatingRef = useRef(false);
   const countLabel = isGender ? 'nouns' : 'words';
 
   const openList = useCallback(async (pool: Pool) => {
-    if (isNavigating || !language) return;
-    setIsNavigating(true);
+    if (navigatingRef.current || !language) return;
+    navigatingRef.current = true;
     try {
       const launch = await resolveSingleListLaunch(pool, language, studyType);
       if (launch.screen === 'deck-size') {
@@ -96,9 +96,9 @@ export default function SelectStudyListScreen() {
         } as never);
       }
     } finally {
-      setIsNavigating(false);
+      navigatingRef.current = false;
     }
-  }, [isNavigating, language, studyType, router]);
+  }, [language, studyType, router]);
 
   const handleBack = useCallback(() => {
     // Navigate to dashboard, popping any intermediate creation screens from
@@ -164,7 +164,7 @@ export default function SelectStudyListScreen() {
                 style={[styles.cardShadow, disabled && styles.rowDisabled]}
                 onPress={() => !disabled && openList(pool)}
                 activeOpacity={disabled ? 1 : 0.75}
-                disabled={disabled || isNavigating}
+                disabled={disabled}
               >
                 <View style={[styles.card, { borderColor: palette.listCardBorder }]}>
                   <View style={styles.poolInfo}>

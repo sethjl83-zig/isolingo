@@ -96,6 +96,16 @@ function enqueueWrite(task: () => Promise<void>): Promise<void> {
   return run;
 }
 
+/** Wait until saves queued so far have finished, including ones queued while waiting. */
+async function waitForWrites(): Promise<void> {
+  let pending = writeQueue;
+  for (;;) {
+    await pending;
+    if (writeQueue === pending) return;
+    pending = writeQueue;
+  }
+}
+
 /** Saved word ids, or null when this list and mode has no saved deck. */
 export async function getListDeck(
   language: Language,
@@ -104,6 +114,7 @@ export async function getListDeck(
 ): Promise<string[] | null> {
   if (!listId) return null;
   try {
+    await waitForWrites();
     const decks = await loadAll();
     const key = listDeckKey(language, studyType, listId);
     return Object.prototype.hasOwnProperty.call(decks, key) ? decks[key] : null;

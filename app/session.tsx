@@ -48,13 +48,13 @@ import { parsePoolIdsParam } from '@/src/utils/studyLaunch';
 import { saveSavedDeck } from '@/src/storage/savedDecks';
 import { saveListDeck } from '@/src/storage/listDecks';
 import { getDeckSizePref } from '@/src/storage/deckSizePrefs';
-import { drawSizedListDeck, eligibleStudyWords, redrawDeckAvoiding, resolveRedrawCount } from '@/src/utils/listDeckLaunch';
+import { addableStudyWords, deckSizePills, drawSizedListDeck, eligibleStudyWords, redrawDeckAvoiding, resolveRedrawCount } from '@/src/utils/listDeckLaunch';
+import { sessionBankIds } from '@/src/utils/directionDeck';
 import { loadCardFrequency } from '@/src/storage/cardFrequency';
 import { updateWordStats } from '@/src/types/stats';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const DECK_SIZE_STEPS = [10, 15, 20, 25] as const;
 const checkIcon = require('@/assets/images/lists/check-white.png');
 
 function onScreenWordIds(card: CardData): string[] {
@@ -150,6 +150,7 @@ function wordCountLabel(count: number, capital = false): string {
 function DeckOptionsSheet({
   deckLength,
   sizes,
+  addableCount,
   words,
   lockedIds,
   shrinkSize,
@@ -163,6 +164,7 @@ function DeckOptionsSheet({
 }: {
   deckLength: number;
   sizes: readonly number[];
+  addableCount: number;
   words: VocabItem[];
   lockedIds: ReadonlySet<string>;
   shrinkSize: number | null;
@@ -210,6 +212,10 @@ function DeckOptionsSheet({
   }, [onHardwareBack, shrinkSize]);
 
   const showSizes = sizes.some(size => size !== deckLength);
+  const canGrow =
+    pendingGrow !== null &&
+    pendingGrow > deckLength &&
+    pendingGrow - deckLength <= addableCount;
   const removeCount = shrinkSize === null ? 0 : deckLength - shrinkSize;
   const selectedCount = selectedIds.size;
   const shrinkReady = shrinkSize !== null && selectedCount === removeCount && removeCount > 0;
@@ -390,30 +396,36 @@ function DeckOptionsSheet({
                 );
               })}
             </View>
-            {pendingGrow !== null ? (
+            {pendingGrow !== null && addableCount > 0 ? (
               <Text style={styles.dialogMessage}>
                 {`Adds ${pendingGrow - deckLength} random ${wordCountLabel(pendingGrow - deckLength)} to reach ${pendingGrow}.`}
               </Text>
             ) : null}
           </View>
         ) : null}
+        {addableCount === 0 ? (
+          <Text style={styles.dialogMessage}>No other words are available in this list.</Text>
+        ) : null}
         <Text style={styles.dialogMessage}>
           Larger sizes add random words. Smaller sizes ask which words to remove. Your progress is kept.
         </Text>
         <View style={styles.dialogActions}>
-          {showSizes ? (
+          {showSizes || addableCount === 0 ? (
             <TouchableOpacity
-              style={[styles.dialogFilled, pendingGrow === null && styles.deckOptionsDisabled]}
+              style={[styles.dialogFilled, !canGrow && styles.deckOptionsDisabled]}
               onPress={() => {
-                if (pendingGrow !== null) onGrow(pendingGrow);
+                if (!canGrow || pendingGrow === null) {
+                  return;
+                }
+                onGrow(pendingGrow);
               }}
-              disabled={pendingGrow === null}
+              disabled={!canGrow}
               activeOpacity={0.75}
               accessibilityRole="button"
-              accessibilityState={{ disabled: pendingGrow === null }}
+              accessibilityState={{ disabled: !canGrow }}
             >
               <Text style={styles.dialogFilledLabel}>
-                {pendingGrow === null
+                {pendingGrow === null || !canGrow
                   ? 'Add Words'
                   : `Add ${pendingGrow - deckLength} ${wordCountLabel(pendingGrow - deckLength, true)}`}
               </Text>
@@ -566,7 +578,11 @@ export default function SessionScreen() {
     const enrichedBank = enrichVocabItemsFromMaster(fullBank, language);
     const deckSize = deckSizeParam ? parseInt(deckSizeParam, 10) : NaN;
     const byId = new Map(enrichedBank.map(word => [word.id, word]));
-    const resumed = explicitDeckIds.flatMap(id => {
+    const resumed = sessionBankIds(
+      state.languagePools[language] ?? [],
+      poolIds,
+      explicitDeckIds,
+    ).flatMap(id => {
       const word = byId.get(id);
       return word ? [word] : [];
     });
@@ -1014,9 +1030,7 @@ export default function SessionScreen() {
     if (needed <= 0) return;
     const inDeck = new Set(existingIds);
     const removed = sessionRemovedIdsRef.current;
-    const candidates = eligibleStudyWords(pool, studyType).filter(
-      word => !inDeck.has(word.id) && !removed.has(word.id),
-    );
+    const candidates = addableStudyWords(pool, studyType, inDeck, removed);
     const picked = shuffleCopy(candidates).slice(0, needed);
     if (picked.length === 0) return;
     const enriched = enrichVocabItemsFromMaster(picked, language);
@@ -1143,7 +1157,10 @@ export default function SessionScreen() {
     growDeckTo(size);
     const after = getSessionDeckIds().size;
     const added = after - before;
-    if (added <= 0) return;
+    if (added <= 0) {
+      showDeckResult('No other words are available in this list.');
+      return;
+    }
     closeDeckOptions();
     showDeckResult(`Added ${added} ${wordCountLabel(added)} · deck now ${after}`);
   }, [getSessionDeckIds, growDeckTo, closeDeckOptions, showDeckResult]);
@@ -1277,14 +1294,17 @@ export default function SessionScreen() {
 
   const cardKey = getCardKey(currentCard, state.sessionCardIndex);
   cardKeyRef.current = cardKey;
-  const liveDeckLength = getSessionDeckIds().size;
-  const eligibleCount = listPool && state.studyTypeSelected
-    ? eligibleStudyWords(listPool, state.studyTypeSelected).length
+  const liveDeckIds = getSessionDeckIds();
+  const liveDeckLength = liveDeckIds.size;
+  const addableCount = listPool && state.studyTypeSelected
+    ? addableStudyWords(
+        listPool,
+        state.studyTypeSelected,
+        liveDeckIds,
+        sessionRemovedIdsRef.current,
+      ).length
     : 0;
-  const deckSizeOptions = DECK_SIZE_STEPS.filter(size => {
-    if (size <= liveDeckLength) return true;
-    return size <= eligibleCount;
-  });
+  const deckSizeOptions = deckSizePills(liveDeckLength, addableCount);
   const deckWords = [...(getSessionVocab()?.vocabBank ?? [])].sort((a, b) =>
     a.lemma.localeCompare(b.lemma, language, { sensitivity: 'base' }),
   );
@@ -1412,6 +1432,7 @@ export default function SessionScreen() {
         <DeckOptionsSheet
           deckLength={liveDeckLength}
           sizes={deckSizeOptions}
+          addableCount={addableCount}
           words={deckWords}
           lockedIds={lockedIds}
           shrinkSize={shrinkSize}

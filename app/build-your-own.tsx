@@ -291,14 +291,14 @@ export default function BuildYourOwnScreen() {
     clearBuildDraft();
 
     const { source } = getAddListLaunchSource();
-    if (needsSize) {
+    if (needsSize && source === 'study_mode') {
       router.replace({
         pathname: '/deck-size',
         params: {
           poolIds: JSON.stringify([pool.id]),
           totalCount: String(wordCount),
           fromCreate: '1',
-          afterCreate: source === 'study_mode' ? 'study' : 'lists',
+          afterCreate: 'study',
         },
       } as never);
       return;

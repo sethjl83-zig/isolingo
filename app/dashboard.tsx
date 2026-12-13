@@ -393,6 +393,7 @@ export default function DashboardScreen() {
   const [welcomeLayout,     setWelcomeLayout]     = useState<WelcomeLayout | null>(null);
   const welcomeWrapRef = useRef<View>(null);
   const blockStatsNavRef = useRef(false);
+  const studyNavRef = useRef(false);
 
   // ── Synchronous first-run detection ──────────────────────────────────────
   // `takePendingCelebration()` is set in welcome.tsx before navigation,
@@ -486,51 +487,57 @@ export default function DashboardScreen() {
   };
 
   const handleStudyModePress = async (studyType: StudyType) => {
-    if (!language) {
-      showConfirmation('Select a language from the dropdown above first ↑', 'info');
-      return;
-    }
-
-    selectStudyType(studyType);
-
-    const pools = getLanguagePools(language);
-    if (pools.length === 0) {
-      // No pools yet — send user to the creation choice screen.
-      setAddListLaunchSource('study_mode', studyType);
-      router.push('/add-list' as never);
-      return;
-    }
-
-    // One saved default continues straight into that list. More than one
-    // stored id is old multi-list data: leave it stored and let the user pick.
-    const storedDefaultIds = state.defaultPoolIds[studyType]?.[language] ?? [];
-    if (storedDefaultIds.length > 1) {
-      router.push('/select-study-list' as never);
-      return;
-    }
-
-    const defaultPools = getDefaultPools(studyType, language);
-    if (defaultPools.length === 1) {
-      const launch = await resolveSingleListLaunch(defaultPools[0], language, studyType);
-      if (launch.screen === 'deck-size') {
-        router.push({
-          pathname: '/deck-size',
-          params: { poolIds: launch.poolIds, totalCount: launch.totalCount },
-        } as never);
-      } else {
-        router.push({
-          pathname: '/direction',
-          params: {
-            poolIds: launch.poolIds,
-            deckSize: launch.deckSize,
-            deckIds: launch.deckIds,
-          },
-        } as never);
+    if (studyNavRef.current) return;
+    studyNavRef.current = true;
+    try {
+      if (!language) {
+        showConfirmation('Select a language from the dropdown above first ↑', 'info');
+        return;
       }
-      return;
-    }
 
-    router.push('/select-study-list' as never);
+      selectStudyType(studyType);
+
+      const pools = getLanguagePools(language);
+      if (pools.length === 0) {
+        // No pools yet — send user to the creation choice screen.
+        setAddListLaunchSource('study_mode', studyType);
+        router.push('/add-list' as never);
+        return;
+      }
+
+      // One saved default continues straight into that list. More than one
+      // stored id is old multi-list data: leave it stored and let the user pick.
+      const storedDefaultIds = state.defaultPoolIds[studyType]?.[language] ?? [];
+      if (storedDefaultIds.length > 1) {
+        router.push('/select-study-list' as never);
+        return;
+      }
+
+      const defaultPools = getDefaultPools(studyType, language);
+      if (defaultPools.length === 1) {
+        const launch = await resolveSingleListLaunch(defaultPools[0], language, studyType);
+        if (launch.screen === 'deck-size') {
+          router.push({
+            pathname: '/deck-size',
+            params: { poolIds: launch.poolIds, totalCount: launch.totalCount },
+          } as never);
+        } else {
+          router.push({
+            pathname: '/direction',
+            params: {
+              poolIds: launch.poolIds,
+              deckSize: launch.deckSize,
+              deckIds: launch.deckIds,
+            },
+          } as never);
+        }
+        return;
+      }
+
+      router.push('/select-study-list' as never);
+    } finally {
+      studyNavRef.current = false;
+    }
   };
 
   return (

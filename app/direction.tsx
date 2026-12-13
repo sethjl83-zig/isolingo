@@ -17,6 +17,12 @@ import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import type { StudyType, DirectionMode } from '@/src/types/state';
 import type { Language } from '@/src/types/vocab';
 import { parsePoolIdsParam } from '@/src/utils/studyLaunch';
+import {
+  directionDeckAfterReload,
+  idsInList,
+  nextDirectionDeck,
+  type DirectionDeckView,
+} from '@/src/utils/directionDeck';
 import { saveListDeck } from '@/src/storage/listDecks';
 import {
   deckSizeChoices,
@@ -106,13 +112,40 @@ export default function DirectionScreen() {
   const directionMode = state.directionMode;
   const listId = useMemo(() => parsePoolIdsParam(poolIds)[0] ?? '', [poolIds]);
   const routeDeckIds = useMemo(() => parsePoolIdsParam(deckIds), [deckIds]);
-  const [activeDeckIds, setActiveDeckIds] = useState<string[]>(routeDeckIds);
-  const deckRevision = useRef(0);
-
   const pool = useMemo(() => {
     if (!state.languageSelected || !listId) return null;
     return getLanguagePools(state.languageSelected).find(item => item.id === listId) ?? null;
   }, [state.languageSelected, listId, getLanguagePools]);
+  const poolWordIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!pool) return ids;
+    for (const word of pool.words) {
+      if (word?.item?.id) ids.add(word.item.id);
+    }
+    return ids;
+  }, [pool]);
+  const deckParamKey = Array.isArray(deckIds) ? deckIds.join('\n') : (deckIds ?? '');
+  // Pool length is part of the key so a list that arrives after the first render
+  // still filters the route deck. A local redraw does not change this key.
+  const routeKey = `${listId}\0${deckParamKey}\0${pool?.id ?? ''}\0${poolWordIds.size}`;
+  const deckRevision = useRef(0);
+  const [trackedKey, setTrackedKey] = useState(routeKey);
+  const [trackedDeck, setTrackedDeck] = useState<DirectionDeckView>(() =>
+    nextDirectionDeck(null, routeKey, listId, routeDeckIds, poolWordIds).deck,
+  );
+  const routed = nextDirectionDeck(
+    { key: trackedKey, deck: trackedDeck },
+    routeKey,
+    listId,
+    routeDeckIds,
+    poolWordIds,
+  );
+  if (routed.changed) {
+    deckRevision.current += 1;
+    setTrackedKey(routed.key);
+    setTrackedDeck(routed.deck);
+  }
+  const activeDeck = routed.deck.listId === (pool?.id ?? listId) ? routed.deck.deckIds : [];
 
   const eligibleCount = pool ? eligibleStudyWords(pool, studyType).length : 0;
 
@@ -121,15 +154,19 @@ export default function DirectionScreen() {
       if (!pool || !state.languageSelected) return undefined;
       let cancelled = false;
       const revision = deckRevision.current;
+      const requestedListId = pool.id;
+      const wordIds = poolWordIds;
       loadContinuableDeck(pool, state.languageSelected, studyType).then(kept => {
-        if (!cancelled && deckRevision.current === revision && kept !== null) {
-          setActiveDeckIds(kept);
-        }
+        if (cancelled || deckRevision.current !== revision) return;
+        setTrackedDeck(current => {
+          if (current.listId !== requestedListId) return current;
+          return directionDeckAfterReload(current, kept, wordIds);
+        });
       });
       return () => {
         cancelled = true;
       };
-    }, [pool, state.languageSelected, studyType]),
+    }, [pool, poolWordIds, state.languageSelected, studyType]),
   );
 
   const langName = state.languageSelected
@@ -138,7 +175,7 @@ export default function DirectionScreen() {
   const directionOptions = getDirectionOptions(langName);
   const totalWordCount = pool?.words.length ?? 0;
   const deckSummary = pool
-    ? formatDeckSummary(pool.name, activeDeckIds.length, totalWordCount, eligibleCount, studyType)
+    ? formatDeckSummary(pool.name, activeDeck.length, totalWordCount, eligibleCount, studyType)
     : null;
 
   const handleChangeSize = () => {
@@ -164,7 +201,7 @@ export default function DirectionScreen() {
   const applyDrawnDeck = (next: string[], chosenSize: number | null) => {
     if (!pool || !state.languageSelected || next.length === 0) return;
     deckRevision.current += 1;
-    setActiveDeckIds(next);
+    setTrackedDeck({ listId: pool.id, deckIds: idsInList(next, poolWordIds) });
     void saveListDeck(state.languageSelected, studyType, pool.id, next);
     if (chosenSize !== null) {
       updatePool(pool.id, { deckSize: chosenSize, deckSizeChosen: true });
@@ -176,11 +213,11 @@ export default function DirectionScreen() {
   const handleNewDeck = () => {
     if (!pool || !state.languageSelected) return;
     if (newDeckChoices.length === 0) {
-      if (activeDeckIds.length === 0) return;
-      applyDrawnDeck(drawSizedListDeck(pool, studyType, activeDeckIds.length), null);
+      if (activeDeck.length === 0) return;
+      applyDrawnDeck(drawSizedListDeck(pool, studyType, activeDeck.length), null);
       return;
     }
-    const requested = activeDeckIds.length > 0 ? activeDeckIds.length : pool.deckSize;
+    const requested = activeDeck.length > 0 ? activeDeck.length : pool.deckSize;
     const snapped = newDeckChoices.includes(requested)
       ? requested
       : resolveRedrawCount(requested, eligibleCount);
@@ -194,12 +231,14 @@ export default function DirectionScreen() {
   };
 
   const handleStart = () => {
+    if (!pool || routed.deck.listId !== pool.id) return;
+    const deckIdsForSession = idsInList(activeDeck, poolWordIds);
     router.replace({
       pathname: '/session',
       params: {
-        poolIds: poolIds ?? '',
-        deckSize: String(activeDeckIds.length),
-        deckIds: JSON.stringify(activeDeckIds),
+        poolIds: JSON.stringify([pool.id]),
+        deckSize: String(deckIdsForSession.length),
+        deckIds: JSON.stringify(deckIdsForSession),
       },
     } as never);
   };
@@ -242,7 +281,7 @@ export default function DirectionScreen() {
               <Text style={styles.subheading}>
                 {deckSummary
                   ? deckSummary[0]
-                  : `${activeDeckIds.length} ${activeDeckIds.length === 1 ? 'word' : 'words'}`}
+                  : `${activeDeck.length} ${activeDeck.length === 1 ? 'word' : 'words'}`}
               </Text>
               {deckSummary ? <Text style={styles.subheading}>{deckSummary[1]}</Text> : null}
             </View>

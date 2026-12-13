@@ -69,7 +69,30 @@ export async function loadContinuableDeck(
   }
 }
 
-const DECK_SIZE_STEPS = [10, 15, 20, 25] as const;
+export const DECK_SIZE_STEPS = [10, 15, 20, 25] as const;
+
+/**
+ * Words that can be added to the current deck.
+ * Words already in the deck, and words removed or replaced this session, stay out.
+ */
+export function addableStudyWords(
+  pool: Pool,
+  studyType: StudyType,
+  inDeck: ReadonlySet<string>,
+  removed: ReadonlySet<string>,
+): VocabItem[] {
+  return eligibleStudyWords(pool, studyType).filter(
+    word => !inDeck.has(word.id) && !removed.has(word.id),
+  );
+}
+
+/** Size pills. A larger size is included only when that many words can actually be added. */
+export function deckSizePills(deckLength: number, addableCount: number): number[] {
+  return DECK_SIZE_STEPS.filter(size => {
+    if (size <= deckLength) return true;
+    return size - deckLength <= addableCount;
+  });
+}
 
 /** Size stored on a new list. Ten or fewer words keeps the count. Larger lists use the biggest step that fits. */
 export function deckSizeForNewList(wordCount: number): number {
