@@ -10,8 +10,13 @@ import {
   ScrollView,
   StyleSheet,
   Platform,
+  PixelRatio,
+  Dimensions,
+  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { Colors, GenderColors } from '@/constants/theme';
@@ -39,6 +44,21 @@ import {
   flipButtonStyle,
   submitButtonStyle,
 } from './studyChrome';
+import {
+  getKeyboardInset,
+  subscribeKeyboardInset,
+} from '@/src/components/ui/keyboardInsets';
+import {
+  PROMPT_FONT_SIZE,
+  PROMPT_LINE_HEIGHT,
+  SENSE_LABEL_GAP_KEYBOARD,
+  SENSE_LABEL_GAP_REST,
+  SENSE_LABEL_LINE_HEIGHT,
+  TILE_HEIGHT,
+  resolveProductionFit,
+  senseLabelLineHeight,
+  tileRadius,
+} from './productionFit';
 import {
   validateAnswer,
   validateGermanNoun,
@@ -150,6 +170,25 @@ export default function Card1006({
   const isNoun = card.item.partOfSpeech === 'noun';
   const showGenderTiles = isGerman && isNativeToTarget && isNoun;
   const keyboardOpen = useStudyKeyboardOpen();
+  const windowHeight = useWindowDimensions().height;
+  const insets = useSafeAreaInsets();
+  const keyboardInset = useSyncExternalStore(subscribeKeyboardInset, getKeyboardInset, getKeyboardInset);
+  const fontScale = PixelRatio.getFontScale();
+  const fit = resolveProductionFit({
+    screenHeight: Dimensions.get('screen').height,
+    windowHeight,
+    insetTop: insets.top,
+    keyboardHeight: keyboardOpen && keyboardInset.measured ? keyboardInset.height : 0,
+    fontScale,
+    hasTiles: showGenderTiles,
+  });
+  const promptScaleStyle =
+    fit.promptScale < 1
+      ? {
+          fontSize: PROMPT_FONT_SIZE * fit.promptScale,
+          lineHeight: PROMPT_LINE_HEIGHT * fit.promptScale,
+        }
+      : null;
   const answerReveal =
     (cardState === 'incorrect_final' || cardState === 'flipped') && !showGenderTiles;
   const answerRevealRef = useRef(answerReveal);
@@ -507,7 +546,7 @@ export default function Card1006({
             {/* Prompt */}
             <View style={[styles.promptArea, keyboardOpen && styles.promptAreaKeyboard]}>
               {promptParts ? (
-                <Text style={styles.prompt}>
+                <Text style={[styles.prompt, promptScaleStyle]}>
                   <Text style={styles.promptArticle}>
                     {promptParts.article}{promptParts.separator}
                   </Text>
@@ -516,13 +555,20 @@ export default function Card1006({
                   </Text>
                 </Text>
               ) : (
-                <Text style={[styles.prompt, { color: promptColor }]}>{card.prompt}</Text>
+                <Text style={[styles.prompt, promptScaleStyle, { color: promptColor }]}>{card.prompt}</Text>
               )}
-              {promptSubtitle ? (
-                <Text style={[styles.senseLabel, keyboardOpen && styles.senseLabelKeyboard]}>
-                  {promptSubtitle}
-                </Text>
-              ) : null}
+              <View
+                style={{
+                  height: senseLabelLineHeight(fontScale),
+                  marginTop: keyboardOpen ? SENSE_LABEL_GAP_KEYBOARD : SENSE_LABEL_GAP_REST,
+                }}
+              >
+                {promptSubtitle ? (
+                  <Text style={styles.senseLabel} numberOfLines={1}>
+                    {promptSubtitle}
+                  </Text>
+                ) : null}
+              </View>
             </View>
 
             {/* Input */}
@@ -553,7 +599,10 @@ export default function Card1006({
 
             {/* Gender tiles — German native_to_target only */}
             {showGenderTiles && (
-              <View style={styles.tilesRow} onLayout={rememberAnchor}>
+              <View
+                style={[styles.tilesRow, fit.tileGap !== TILE_GAP && { marginBottom: fit.tileGap }]}
+                onLayout={rememberAnchor}
+              >
                 {GENDERS.map(g => (
                   <GenderTile
                     key={g}
@@ -564,6 +613,14 @@ export default function Card1006({
                       if (!resolved) setSelectedGender(g);
                     }}
                     disabled={resolved}
+                    style={
+                      fit.tileHeight === TILE_HEIGHT
+                        ? undefined
+                        : {
+                            height: fit.tileHeight,
+                            borderRadius: tileRadius(fit.tileHeight, g === 'neuter'),
+                          }
+                    }
                   />
                 ))}
               </View>
@@ -611,8 +668,8 @@ const styles = StyleSheet.create({
   prompt: {
     fontFamily: HomeFonts.jakartaSemiBold,
     fontWeight: 'normal',
-    fontSize: 26,
-    lineHeight: 33,
+    fontSize: PROMPT_FONT_SIZE,
+    lineHeight: PROMPT_LINE_HEIGHT,
     textAlign: 'center',
     color: '#000000',
     ...(Platform.OS === 'android' ? { includeFontPadding: false as const } : null),
@@ -622,13 +679,11 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.interMedium,
     fontWeight: 'normal',
     fontSize: 14.5,
-    lineHeight: 24,
+    lineHeight: SENSE_LABEL_LINE_HEIGHT,
     textAlign: 'center',
     color: 'rgba(0,0,0,0.8)',
-    marginTop: 12,
     ...(Platform.OS === 'android' ? { includeFontPadding: false as const } : null),
   },
-  senseLabelKeyboard: { marginTop: 4 },
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,

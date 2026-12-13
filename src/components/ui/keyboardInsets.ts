@@ -14,9 +14,9 @@ import {
  */
 export const FALLBACK_KEYBOARD_HEIGHT = 336
 
-type Snapshot = { height: number; visible: boolean }
+type Snapshot = { height: number; visible: boolean; measured: boolean }
 
-let snapshot: Snapshot = { height: 0, visible: false }
+let snapshot: Snapshot = { height: 0, visible: false, measured: false }
 let lastMeasured = 0
 /** Tallest window height seen while the keyboard was down. */
 let restingWindowHeight = 0
@@ -32,7 +32,13 @@ const listeners = new Set<() => void>()
 let started = false
 
 function publish(next: Snapshot) {
-  if (next.height === snapshot.height && next.visible === snapshot.visible) return
+  if (
+    next.height === snapshot.height &&
+    next.visible === snapshot.visible &&
+    next.measured === snapshot.measured
+  ) {
+    return
+  }
   snapshot = next
   listeners.forEach(listener => listener())
 }
@@ -83,32 +89,33 @@ export function syncKeyboardInset() {
   const measured = keyboardHeightFromFrame(metrics, screenHeight)
   if (measured > 0) {
     lastMeasured = measured
-    publish({ height: measured, visible: true })
+    publish({ height: measured, visible: true, measured: true })
     return
   }
   if (reportedVisible || focused) {
     publish({
       height: lastMeasured > 0 ? lastMeasured : FALLBACK_KEYBOARD_HEIGHT,
       visible: true,
+      measured: lastMeasured > 0,
     })
     return
   }
   noteRestingWindowHeight(Dimensions.get('window').height)
-  publish({ height: 0, visible: false })
+  publish({ height: 0, visible: false, measured: lastMeasured > 0 })
 }
 
 function onFrame(event: KeyboardEvent, kind: 'show' | 'hide' | 'change', settle: boolean) {
   const height = keyboardHeightFromFrame(event.endCoordinates, Dimensions.get('screen').height)
   if (height > 0 && kind !== 'hide') {
     lastMeasured = height
-    publish({ height, visible: true })
+    publish({ height, visible: true, measured: true })
     return
   }
   // willHide reports the keyboard off screen while it is still covering the buttons.
   // A did-event is the one that clears the height.
   if (kind === 'hide' ? settle : settle && height <= 0) {
     noteRestingWindowHeight(Dimensions.get('window').height)
-    publish({ height: 0, visible: false })
+    publish({ height: 0, visible: false, measured: lastMeasured > 0 })
   }
 }
 
