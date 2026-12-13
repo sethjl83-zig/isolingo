@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-13: Typing the counterpart's own English on a target-to-English card, such as "the female friend" for "el amigo", stays wrong and shows "(wrong gender)" instead of the spelling hint. A real typo still gets the spelling hint.
 - 2026-12-13: With the keyboard open, the word-management row sits 6 points above the keyboard. That space comes from the gap under Flip/Submit, so the scroll area does not shrink. The closed keyboard is unchanged.
 - 2026-12-13: Every Production card reserves the sense-label line, empty when there is no label. On a short keyboard the tile gap, tile height, and prompt shrink only as far as the measured space needs. An iPhone 16 keeps the full sizes. Some small phones still scroll.
 - 2026-12-12: Sheets that close the keyboard, including Deck Options and Your Deck Is Small, open at the full-screen center on the first frame. Sheets that leave the keyboard open still center above it.

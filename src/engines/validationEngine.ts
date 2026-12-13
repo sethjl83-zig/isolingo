@@ -1,7 +1,8 @@
 import type { VocabItem } from '../types/vocab';
 import type { DeterminerType, PossessivePerson } from '../types/cards';
-import { frenchElides, spanishFeminineTakesEl } from './articleHelper';
+import { expandTargetToNativeDeterminerAnswer, frenchElides, spanishFeminineTakesEl } from './articleHelper';
 import {
+  collectTargetToNativeEnglishGlosses,
   mergeCounterpartEnglishAccepted,
   resolveGenderedCounterpart,
 } from './genderedCounterpartHelper';
@@ -136,9 +137,121 @@ function closestAcceptedForm(
 }
 
 /**
+ * Hint order for a Production answer, after it has already been marked wrong:
+ * 1. Target-to-English only: an exact normalized match to the counterpart's own
+ *    accepted English (its gloss, or its own "male"/"female" form, with this
+ *    card's determiner) is "(wrong gender)". This runs before any spelling check.
+ *    A near miss of that English is not "(wrong gender)".
+ * 2. First miss: spelling hint when the typed text is 1 or 2 edits from this
+ *    card's own accepted answers, and the difference is not only capitals or
+ *    diacritics. German tiles do this only when the gender tile is already right.
+ * 3. Otherwise the first miss is "Not quite — try again".
+ * 4. On the revealed answer, German tiles add "(wrong gender)" and
+ *    "(check capitalization)" only when the noun itself matches. French and
+ *    Spanish English-to-target add "(wrong gender)" only when the noun matches
+ *    and the article shows the other gender. A wrong elision, such as "l'homard",
+ *    does not. There is no separate elision hint.
+ */
+function englishAnswerKey(raw: string): string {
+  return stripToPrefix(normalizeInput(raw)).toLowerCase();
+}
+
+/**
+ * English forms the gendered counterpart would accept on a target-to-English
+ * card that uses the same determiner. Not used to mark an answer correct.
+ */
+export function counterpartAcceptedEnglish(
+  item: VocabItem,
+  language: 'de' | 'fr' | 'es',
+  determinerType: DeterminerType | null,
+  possessivePerson: PossessivePerson | null,
+  bankById: Map<string, VocabItem> = new Map(),
+): string[] {
+  const counterpart = resolveGenderedCounterpart(item, bankById);
+  if (!counterpart) return [];
+  const glosses = collectTargetToNativeEnglishGlosses(counterpart, item);
+  if (!determinerType) return glosses;
+  const forms: string[] = [];
+  for (const gloss of glosses) {
+    const expanded = expandTargetToNativeDeterminerAnswer(
+      gloss,
+      determinerType,
+      possessivePerson ?? 'first',
+      language,
+    );
+    const slashJoin =
+      expanded.alternates.length > 1 &&
+      expanded.display === expanded.alternates.join('/');
+    if (slashJoin) forms.push(...expanded.alternates);
+    else forms.push(expanded.display, ...expanded.alternates);
+  }
+  return forms;
+}
+
+export type TargetToNativeMiss =
+  | 'correct'
+  | 'wrong_gender'
+  | 'spelling'
+  | 'try_again';
+
+/**
+ * First-attempt result for target-to-English. Correctness, then an exact
+ * counterpart match, then the spelling hint.
+ */
+export function targetToNativeFirstMiss(
+  userInput: string,
+  item: VocabItem,
+  language: 'de' | 'fr' | 'es',
+  determinerType: DeterminerType | null,
+  possessivePerson: PossessivePerson | null,
+  canonicalAnswer: string,
+  acceptedAnswers: string[],
+  bankById: Map<string, VocabItem> = new Map(),
+): TargetToNativeMiss {
+  if (validateAnswer(userInput, canonicalAnswer, acceptedAnswers, 'target_to_native').correct) {
+    return 'correct';
+  }
+  if (
+    matchesCounterpartAcceptedEnglish(
+      userInput,
+      item,
+      language,
+      determinerType,
+      possessivePerson,
+      bankById,
+    )
+  ) {
+    return 'wrong_gender';
+  }
+  if (shouldShowTypoHint(userInput, [canonicalAnswer, ...acceptedAnswers])) return 'spelling';
+  return 'try_again';
+}
+
+/** Exact match, after the same normalization as a correct English answer. */
+export function matchesCounterpartAcceptedEnglish(
+  userInput: string,
+  item: VocabItem,
+  language: 'de' | 'fr' | 'es',
+  determinerType: DeterminerType | null,
+  possessivePerson: PossessivePerson | null,
+  bankById: Map<string, VocabItem> = new Map(),
+): boolean {
+  const userKey = englishAnswerKey(userInput);
+  if (!userKey) return false;
+  return counterpartAcceptedEnglish(
+    item,
+    language,
+    determinerType,
+    possessivePerson,
+    bankById,
+  ).some(answer => englishAnswerKey(answer) === userKey);
+}
+
+/**
  * Whether the first wrong typed answer deserves the softer typo hint
  * ("Almost! Check your spelling") instead of "Not quite — try again".
  * Does not apply to gender tile selection — use shouldShowTypoHintForGermanNoun.
+ * Call matchesCounterpartAcceptedEnglish first on target-to-English cards.
  */
 export function shouldShowTypoHint(
   userInput: string,

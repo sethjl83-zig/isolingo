@@ -67,6 +67,7 @@ import {
   getFrenchSpanishGenderHints,
   shouldShowTypoHint,
   shouldShowTypoHintForGermanNoun,
+  targetToNativeFirstMiss,
 } from '@/src/engines/validationEngine';
 
 const GENDERS: Gender[] = ['masculine', 'feminine', 'neuter'];
@@ -267,18 +268,29 @@ export default function Card1006({
         setShowTypoHint(false);
         onSubmit(false, false);
       } else {
-        const typoHint = showGenderTiles
-          ? shouldShowTypoHintForGermanNoun(
-              inputText,
-              selectedGender,
-              card.canonicalAnswer,
-              card.item.gender ?? '',
-              card.acceptedAnswers,
-            )
-          : shouldShowTypoHint(inputText, [
-              card.canonicalAnswer,
-              ...card.acceptedAnswers,
-            ]);
+        const typoHint =
+          card.direction === 'target_to_native'
+            ? targetToNativeFirstMiss(
+                inputText,
+                card.item,
+                language,
+                card.determinerType,
+                card.possessivePerson,
+                card.canonicalAnswer,
+                card.acceptedAnswers,
+              ) === 'spelling'
+            : showGenderTiles
+              ? shouldShowTypoHintForGermanNoun(
+                  inputText,
+                  selectedGender,
+                  card.canonicalAnswer,
+                  card.item.gender ?? '',
+                  card.acceptedAnswers,
+                )
+              : shouldShowTypoHint(inputText, [
+                  card.canonicalAnswer,
+                  ...card.acceptedAnswers,
+                ]);
         setShowTypoHint(typoHint);
         setCardState('incorrect_1');
       }
@@ -404,6 +416,22 @@ export default function Card1006({
         )
       : [];
 
+  const counterpartGenderHint =
+    card.direction === 'target_to_native' &&
+    cardState !== 'typing' &&
+    cardState !== 'correct' &&
+    targetToNativeFirstMiss(
+      inputText,
+      card.item,
+      language,
+      card.determinerType,
+      card.possessivePerson,
+      card.canonicalAnswer,
+      card.acceptedAnswers,
+    ) === 'wrong_gender'
+      ? '(wrong gender)'
+      : null;
+
   const articleGenderHints =
     isFrEs &&
     isNativeToTarget &&
@@ -429,7 +457,7 @@ export default function Card1006({
         ? germanErrorHints.join(' ')
         : articleGenderHints.length > 0
           ? articleGenderHints.join(' ')
-          : null;
+          : counterpartGenderHint;
 
   const showGermanAnswer =
     (cardState === 'incorrect_final' || cardState === 'flipped') &&
