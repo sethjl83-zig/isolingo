@@ -15,6 +15,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { CommonActions, useNavigation } from '@react-navigation/native';
+import { goHome } from '@/src/navigation/goHome';
 import { Colors, GenderColors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
@@ -1142,8 +1143,8 @@ export default function SessionScreen() {
   );
 
   const handleHome = useCallback(() => {
-    router.replace('/dashboard');
-  }, [router]);
+    goHome(navigation);
+  }, [navigation]);
 
   const openDeckOptions = useCallback(() => {
     restoreKeyboardRef.current = keyboardOpenRef.current || Keyboard.isVisible();

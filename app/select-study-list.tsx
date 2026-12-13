@@ -12,6 +12,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import { goHome } from '@/src/navigation/goHome';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
@@ -100,11 +102,17 @@ export default function SelectStudyListScreen() {
     }
   }, [language, studyType, router]);
 
+  const navigation = useNavigation();
+
   const handleBack = useCallback(() => {
     // Navigate to dashboard, popping any intermediate creation screens from
     // the stack (router.navigate pops to an existing ancestor route).
     router.navigate('/dashboard' as never);
   }, [router]);
+
+  const handleHome = useCallback(() => {
+    goHome(navigation);
+  }, [navigation]);
 
   useAndroidBackHandler(
     useCallback(() => {
@@ -124,7 +132,7 @@ export default function SelectStudyListScreen() {
         <View style={styles.headerRow} pointerEvents="box-none">
         {showHome ? (
           <TouchableOpacity
-            onPress={handleBack}
+            onPress={handleHome}
             hitSlop={12}
             accessibilityLabel="Home"
             style={styles.headerControl}
