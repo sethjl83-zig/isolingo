@@ -29,6 +29,7 @@ import type { Pool } from '@/src/types/pool';
 import { generatePoolId } from '@/src/types/pool';
 import { deckSizeForNewList } from '@/src/utils/listDeckLaunch';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
+import { useFieldRestore, useKeyboardTab } from '@/src/components/ui/useKeyboardTab';
 import SearchBar from '@/src/components/ui/SearchBar';
 import SearchModeToggle from '@/src/components/ui/SearchModeToggle';
 import StudyButton from '@/src/components/ui/StudyButton';
@@ -140,6 +141,17 @@ export default function BuildYourOwnScreen() {
 
   // ── Step 1 state ──────────────────────────────────────────────────────────
   const [step, setStep] = useState<Step>(buildDraft?.step ?? 'select');
+  const searchRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInput>(null);
+  const keyboardTab = useKeyboardTab({
+    restoreEnabled: true,
+    popupOpen: false,
+    hasVisibleField: true,
+  });
+  const { note: noteField, show: showKeyboard } = useFieldRestore([
+    { id: 'search', visible: step === 'select', focus: () => searchRef.current?.focus() },
+    { id: 'name', visible: step === 'naming', focus: () => nameRef.current?.focus() },
+  ]);
   const [searchQuery, setSearchQuery] = useState(buildDraft?.searchQuery ?? '');
   const [searchMode, setSearchMode] = useState<VocabSearchMode>(buildDraft?.searchMode ?? 'target');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(buildDraft?.selectedCategory ?? null);
@@ -398,6 +410,8 @@ export default function BuildYourOwnScreen() {
               </Text>
 
               <TextInput
+                ref={nameRef}
+                onFocus={() => noteField('name')}
                 style={styles.nameInput}
                 value={listName}
                 onChangeText={setListName}
@@ -417,6 +431,8 @@ export default function BuildYourOwnScreen() {
             </ScrollView>
 
             <KeyboardCollapseTab
+              mode={keyboardTab}
+              onShowKeyboard={showKeyboard}
               backgroundColor={palette.background}
               chevronColor={palette.primary}
               style={styles.bottomBar}
@@ -486,6 +502,8 @@ export default function BuildYourOwnScreen() {
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder={searchPlaceholder}
+              inputRef={searchRef}
+              onFocus={() => noteField('search')}
             />
           </View>
 
@@ -529,7 +547,7 @@ export default function BuildYourOwnScreen() {
         style={styles.list}
         contentContainerStyle={[
           styles.listContent,
-          keyboardOpen && { paddingBottom: 16 + KEYBOARD_COLLAPSE_TAB_HEIGHT },
+          { paddingBottom: 16 + KEYBOARD_COLLAPSE_TAB_HEIGHT },
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -541,6 +559,8 @@ export default function BuildYourOwnScreen() {
       />
 
       <KeyboardCollapseTab
+        mode={keyboardTab}
+        onShowKeyboard={showKeyboard}
         backgroundColor={palette.background}
         chevronColor={palette.primary}
         style={[
@@ -817,7 +837,7 @@ const styles = StyleSheet.create({
   namingContent: {
     paddingHorizontal: 16,
     paddingTop: 25,
-    paddingBottom: 32,
+    paddingBottom: 16 + KEYBOARD_COLLAPSE_TAB_HEIGHT,
     gap: 16,
   },
   stepHeading: {

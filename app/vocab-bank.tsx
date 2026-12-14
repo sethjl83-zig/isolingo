@@ -6,7 +6,7 @@
  * Paused words appear in a separate section below a divider.
  */
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, Image, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, InteractionManager, Platform, Keyboard, KeyboardAvoidingView } from 'react-native';
+import { View, Text, Image, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, InteractionManager, Platform, Keyboard, KeyboardAvoidingView, TextInput } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ import StudyButton from '@/src/components/ui/StudyButton';
 import AddWordButton from '@/src/components/ui/AddWordButton';
 import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
+import { useFieldRestore, useKeyboardTab } from '@/src/components/ui/useKeyboardTab';
 import SearchBar from '@/src/components/ui/SearchBar';
 import {
   ActiveWordRow,
@@ -80,6 +81,15 @@ export default function VocabBankScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sheet, setSheet] = useState<ConfirmSheetRequest | null>(null);
+  const searchRef = useRef<TextInput>(null);
+  const keyboardTab = useKeyboardTab({
+    restoreEnabled: true,
+    popupOpen: sheet != null,
+    hasVisibleField: true,
+  });
+  const { note: noteField, show: showKeyboard } = useFieldRestore([
+    { id: 'search', visible: true, focus: () => searchRef.current?.focus() },
+  ]);
   const [draft, setDraft] = useState<Record<string, WordFrequencySetting>>({});
   const showConfirmation = useConfirmation();
   const [displayWords, setDisplayWords] = useState<DisplayWords | null>(null);
@@ -412,6 +422,8 @@ export default function VocabBankScreen() {
           onChangeText={setSearchQuery}
           icon={searchIcon}
           containerStyle={{ flex: 1 }}
+          inputRef={searchRef}
+          onFocus={() => noteField('search')}
         />
         <View style={styles.countPill}>
           <Text style={styles.counter}>
@@ -436,7 +448,7 @@ export default function VocabBankScreen() {
           style={styles.list}
           contentContainerStyle={[
             styles.listContent,
-            keyboardOpen && { paddingBottom: 16 + KEYBOARD_COLLAPSE_TAB_HEIGHT },
+            { paddingBottom: 16 + KEYBOARD_COLLAPSE_TAB_HEIGHT },
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -455,6 +467,8 @@ export default function VocabBankScreen() {
       )}
 
       <KeyboardCollapseTab
+        mode={keyboardTab}
+        onShowKeyboard={showKeyboard}
         backgroundColor={palette.background}
         chevronColor={palette.primary}
         style={[

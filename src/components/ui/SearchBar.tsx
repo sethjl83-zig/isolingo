@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type Ref } from 'react';
 import { View, TextInput, Image, Keyboard, StyleSheet, type ViewStyle, type ImageSourcePropType } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -14,6 +14,8 @@ interface SearchBarProps {
   showKeyboardDone?: boolean;
   containerStyle?: ViewStyle;
   icon?: ImageSourcePropType;
+  inputRef?: Ref<TextInput>;
+  onFocus?: () => void;
 }
 
 export default function SearchBar({
@@ -23,6 +25,8 @@ export default function SearchBar({
   showKeyboardDone = false,
   containerStyle,
   icon,
+  inputRef,
+  onFocus,
 }: SearchBarProps) {
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
@@ -33,8 +37,10 @@ export default function SearchBar({
         <Image source={icon} style={styles.icon} accessibilityIgnoresInvertColors />
       ) : null}
       <TextInput
+        ref={inputRef}
         style={[styles.input, icon ? styles.inputFlex : null]}
         value={value}
+        onFocus={onFocus}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={palette.subtext}

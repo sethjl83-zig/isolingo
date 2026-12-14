@@ -7,11 +7,11 @@
  * lives only in the pool(s) the user selects and will never appear in Curated
  * Lists, Build Your Own, or Random.
  */
-import React, { useMemo, useState, useCallback } from 'react';
-import { View, Text, Image, TextInput, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useMemo, useState, useCallback, useRef, useEffect } from 'react';
+import { View, Text, Image, TextInput, ScrollView, TouchableOpacity, StyleSheet, Platform, Keyboard, KeyboardAvoidingView } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
@@ -26,6 +26,8 @@ import { TopicIcon } from '@/src/components/lists/TopicIcon';
 import { LIST_ICON_WELL, listRowTopicKey } from '@/src/components/lists/listTopicIcon';
 import { holdBuildYourOwnWord } from './build-your-own';
 import { queueAddedWordsNote, syncListDecks } from '@/src/utils/listDeckLaunch';
+import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
+import { useFieldRestore, useKeyboardTab } from '@/src/components/ui/useKeyboardTab';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 const checkIcon = require('@/assets/images/lists/check-white.png');
@@ -166,6 +168,8 @@ export default function AddWordScreen() {
   const { state, updatePool, getLanguagePools } = useAppContext();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
+  const insets = useSafeAreaInsets();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const language = state.languageSelected ?? 'de';
 
@@ -186,6 +190,30 @@ export default function AddWordScreen() {
     () => new Set(presetPoolId ? [presetPoolId] : []),
   );
   const [sheet, setSheet] = useState<ConfirmSheetRequest | null>(null);
+  const lemmaRef = useRef<TextInput>(null);
+  const englishRef = useRef<TextInput>(null);
+  const pluralRef = useRef<TextInput>(null);
+  const keyboardTab = useKeyboardTab({
+    restoreEnabled: true,
+    popupOpen: sheet != null,
+    hasVisibleField: true,
+  });
+  const { note: noteField, show: showKeyboard } = useFieldRestore([
+    { id: 'lemma', visible: true, focus: () => lemmaRef.current?.focus() },
+    { id: 'english', visible: true, focus: () => englishRef.current?.focus() },
+    { id: 'plural', visible: pos === 'noun', focus: () => pluralRef.current?.focus() },
+  ]);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardOpen(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const toggleCategory = (cat: string) => {
     setCategories(prev =>
@@ -303,6 +331,10 @@ export default function AddWordScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <KeyboardAvoidingView
+        style={styles.safe}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
       <View style={styles.topBar}>
         <View pointerEvents="none" style={styles.titleOverlay}>
           <Text style={styles.screenTitle} numberOfLines={1}>Add Missing Word</Text>
@@ -319,13 +351,15 @@ export default function AddWordScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.formScroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
 
         <View style={styles.field}>
           <Text style={labelStyle}>{languageName} Word (Bare Form)</Text>
           <View style={styles.inputRow}>
             <Image source={fieldGlobe} style={styles.fieldIcon} accessibilityIgnoresInvertColors />
             <TextInput
+              ref={lemmaRef}
+              onFocus={() => noteField('lemma')}
               style={styles.input}
               value={lemma}
               onChangeText={setLemma}
@@ -342,6 +376,8 @@ export default function AddWordScreen() {
           <View style={styles.inputRow}>
             <Image source={fieldLanguage} style={styles.fieldIcon} accessibilityIgnoresInvertColors />
             <TextInput
+              ref={englishRef}
+              onFocus={() => noteField('english')}
               style={styles.input}
               value={english}
               onChangeText={setEnglish}
@@ -400,6 +436,8 @@ export default function AddWordScreen() {
             <View style={styles.inputRow}>
               <Image source={fieldUser} style={styles.fieldUserIcon} accessibilityIgnoresInvertColors />
               <TextInput
+                ref={pluralRef}
+                onFocus={() => noteField('plural')}
                 style={styles.input}
                 value={plural}
                 onChangeText={setPlural}
@@ -494,7 +532,20 @@ export default function AddWordScreen() {
           />
         </View>
       </ScrollView>
+      <KeyboardCollapseTab
+        mode={keyboardTab}
+        onShowKeyboard={showKeyboard}
+        backgroundColor={palette.background}
+        chevronColor={palette.primary}
+        style={[
+          styles.keyboardAnchor,
+          { paddingBottom: keyboardOpen ? 0 : Math.max(insets.bottom, 29) },
+        ]}
+      >
+        <View />
+      </KeyboardCollapseTab>
       {sheet ? <ConfirmSheet {...sheet} onDismiss={() => setSheet(null)} /> : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -503,6 +554,7 @@ export default function AddWordScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F7F5FD' },
+  formScroll: { flex: 1 },
   topBar: {
     height: 36,
     marginHorizontal: 16,
@@ -543,7 +595,7 @@ const styles = StyleSheet.create({
     color: '#25262B',
     includeFontPadding: false,
   },
-  form: { paddingHorizontal: 16, paddingTop: 25, paddingBottom: 32, gap: 20 },
+  form: { paddingHorizontal: 16, paddingTop: 25, paddingBottom: 16 + KEYBOARD_COLLAPSE_TAB_HEIGHT, gap: 20 },
   field: { gap: 6, width: '100%' },
   label: {
     fontFamily: HomeFonts.jakartaMedium,
@@ -692,6 +744,9 @@ const styles = StyleSheet.create({
     color: 'rgba(0,0,0,0.6)',
   },
 
+  keyboardAnchor: {
+    backgroundColor: '#F7F5FD',
+  },
   saveRow: {
     flexDirection: 'row',
     gap: 10,
