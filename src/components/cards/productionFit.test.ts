@@ -12,6 +12,7 @@ import {
   productionBlockHeight,
   productionBottomHeight,
   productionHeaderHeight,
+  germanTileRowMargin,
   resolveProductionFit,
   senseLabelLineHeight,
   type ProductionFitInput,
@@ -55,6 +56,7 @@ for (const fontScale of scales) {
   assert.equal(fit.tileHeight, TILE_HEIGHT)
   assert.equal(fit.promptScale, 1)
   assert.equal(fit.fits, true)
+  assert.equal(germanTileRowMargin(fit.tileGap), undefined)
   assert.equal(fit.senseLabelLine, senseLabelLineHeight(fontScale))
 }
 
@@ -105,6 +107,7 @@ assert.equal(barely.fits, true)
 const se216 = resolveProductionFit(phone({ ...se, keyboardHeight: 216 }))
 assert.equal(se216.fits, true)
 assert.equal(se216.tileGap, TILE_GAP_MIN)
+assert.equal(germanTileRowMargin(se216.tileGap), TILE_GAP_MIN)
 assert.equal(se216.tileHeight, TILE_HEIGHT_MIN)
 near(se216.promptScale, PROMPT_SCALE_MIN)
 assert.deepEqual(se216.steps, ['gap', 'tiles', 'prompt'])

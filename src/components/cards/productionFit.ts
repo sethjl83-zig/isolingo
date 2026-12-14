@@ -80,6 +80,14 @@ export function tileRadius(height: number, neuter: boolean): number {
   return full * (height / TILE_HEIGHT)
 }
 
+/**
+ * Margin under the German tile row. The stylesheet already applies TILE_GAP (20).
+ * Return a number only when the fit has lowered that gap.
+ */
+export function germanTileRowMargin(tileGap: number): number | undefined {
+  return tileGap === TILE_GAP ? undefined : tileGap
+}
+
 function inputHeight(fontScale: number): number {
   return Math.max(INPUT_MIN_HEIGHT, INPUT_VERTICAL_PAD + INPUT_LINE * fontScale)
 }

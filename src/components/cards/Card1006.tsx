@@ -57,6 +57,7 @@ import {
   SENSE_LABEL_GAP_REST,
   SENSE_LABEL_LINE_HEIGHT,
   TILE_HEIGHT,
+  germanTileRowMargin,
   resolveProductionFit,
   senseLabelLineHeight,
   tileRadius,
@@ -657,7 +658,12 @@ export default function Card1006({
             {/* Gender tiles — German native_to_target only */}
             {showGenderTiles && (
               <View
-                style={[styles.tilesRow, fit.tileGap !== TILE_GAP && { marginBottom: fit.tileGap }]}
+                style={[
+                  styles.tilesRow,
+                  germanTileRowMargin(fit.tileGap) != null && {
+                    marginBottom: germanTileRowMargin(fit.tileGap),
+                  },
+                ]}
                 onLayout={rememberAnchor}
               >
                 {GENDERS.map(g => (
