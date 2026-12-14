@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-13: A user-built list can be renamed from its edit screen. The pencil sits to the right of the name. A curated list has no pencil. Saving changes only the name. Decks, stats, and the default list stay on the list id.
 - 2026-12-13: Build Your Own, Add Missing Word, and Vocab Bank show an up chevron on the keyboard tab while the keyboard is down. Tapping it focuses the last field, or the first field if none has been focused. The down chevron is unchanged when the keyboard is up. Add Existing Word and the study cards do not show it.
 - 2026-12-13: Target-to-English sense labels show only when another entry has the same lemma. A unique lemma no longer shows a label just because the English gloss overlaps. English-to-target labels are unchanged.
 - 2026-12-13: Spanish feminine nouns that take el show "Special case: see more." in the hint strip once the answer is revealed. The link opens a sheet that stays above the keyboard. la agua does not show (wrong gender).

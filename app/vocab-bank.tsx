@@ -7,6 +7,7 @@
  */
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, Image, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, InteractionManager, Platform, Keyboard, KeyboardAvoidingView, TextInput } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +20,7 @@ import type { VocabItem } from '@/src/types/vocab';
 import type { WordFrequencySetting } from '@/src/types/state';
 import type { Pool, PoolWord } from '@/src/types/pool';
 import { filterVocabBySearch, sortVocabByLemma } from '@/src/utils/vocabBank';
+import { checkListRename, LIST_NAME_MAX_LENGTH, showsRenamePencil } from '@/src/utils/listRename';
 import { syncListDecks, takeAddedWordsNote } from '@/src/utils/listDeckLaunch';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
@@ -81,7 +83,10 @@ export default function VocabBankScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sheet, setSheet] = useState<ConfirmSheetRequest | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
   const searchRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInput>(null);
   const keyboardTab = useKeyboardTab({
     restoreEnabled: true,
     popupOpen: sheet != null,
@@ -89,6 +94,7 @@ export default function VocabBankScreen() {
   });
   const { note: noteField, show: showKeyboard } = useFieldRestore([
     { id: 'search', visible: true, focus: () => searchRef.current?.focus() },
+    { id: 'name', visible: editingName, focus: () => nameRef.current?.focus() },
   ]);
   const [draft, setDraft] = useState<Record<string, WordFrequencySetting>>({});
   const showConfirmation = useConfirmation();
@@ -141,18 +147,30 @@ export default function VocabBankScreen() {
   );
 
   const requestLeave = useCallback(() => {
+    const clearNameEdit = () => {
+      setEditingName(false);
+      setNameDraft('');
+    };
     if (Object.keys(draftRef.current).length === 0) {
+      clearNameEdit();
       router.back();
       return;
     }
     setSheet({
       title: 'Save your changes?',
       buttons: [
-        { label: 'Save', onPress: () => writeDraft(true) },
+        {
+          label: 'Save',
+          onPress: () => {
+            clearNameEdit();
+            writeDraft(true);
+          },
+        },
         {
           label: 'Discard',
           style: 'cancel',
           onPress: () => {
+            clearNameEdit();
             setDraft({});
             router.back();
           },
@@ -387,7 +405,34 @@ export default function VocabBankScreen() {
 
   const keyExtractor = useCallback((row: WordListRow) => row.key, []);
 
-  const screenLabel = pool?.name ?? 'Vocab Bank';
+  const canRename = pool != null && showsRenamePencil(pool.createdVia);
+  const otherNames = useMemo(() => {
+    if (!language || !pool) return [];
+    return getLanguagePools(language).filter(item => item.id !== pool.id).map(item => item.name);
+  }, [language, pool, getLanguagePools]);
+  const renameCheck = editingName && pool
+    ? checkListRename(nameDraft, pool.name, otherNames)
+    : null;
+  const renameMessage = renameCheck?.kind === 'duplicate'
+    ? 'You already have a list with that name.'
+    : null;
+
+  const startRename = useCallback(() => {
+    if (!pool || !showsRenamePencil(pool.createdVia)) return;
+    setNameDraft(pool.name);
+    setEditingName(true);
+  }, [pool]);
+
+  const commitRename = useCallback(() => {
+    if (!pool || !renameCheck || !renameCheck.ok) return;
+    if (renameCheck.kind === 'rename') {
+      updatePool(pool.id, { name: renameCheck.name });
+      showConfirmation('List renamed.');
+    }
+    setEditingName(false);
+    setNameDraft('');
+    Keyboard.dismiss();
+  }, [pool, renameCheck, showConfirmation, updatePool]);
 
   if (!pool) return null;
 
@@ -398,11 +443,52 @@ export default function VocabBankScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={0}
     >
-      <View style={styles.topBar}>
-        <View pointerEvents="none" style={styles.titleOverlay}>
-          <Text style={styles.topBarTitle} numberOfLines={1}>
-            {screenLabel}
-          </Text>
+      <View style={[styles.topBar, editingName && styles.topBarEditing]}>
+        <View pointerEvents="box-none" style={styles.titleOverlay}>
+          {editingName ? (
+            <View style={styles.editRow}>
+              <TextInput
+                ref={nameRef}
+                value={nameDraft}
+                onChangeText={setNameDraft}
+                onFocus={() => noteField('name')}
+                autoFocus
+                selectTextOnFocus
+                maxLength={LIST_NAME_MAX_LENGTH}
+                returnKeyType="done"
+                onSubmitEditing={commitRename}
+                placeholder="List name"
+                placeholderTextColor="rgba(0,0,0,0.5)"
+                style={styles.nameField}
+              />
+              <StudyButton
+                label="Save"
+                variant="primary"
+                size="medium"
+                onPress={commitRename}
+                disabled={renameCheck != null && !renameCheck.ok}
+                style={styles.nameSave}
+                textStyle={styles.nameSaveLabel}
+              />
+            </View>
+          ) : (
+            <View style={styles.titleGroup}>
+              <Text style={styles.topBarTitle} numberOfLines={1}>
+                {pool.name}
+              </Text>
+              {canRename ? (
+                <TouchableOpacity
+                  onPress={startRename}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel="Rename list"
+                  style={styles.pencilBtn}
+                >
+                  <MaterialCommunityIcons name="pencil" size={16} color={palette.primary} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          )}
         </View>
         <View style={styles.headerRow} pointerEvents="box-none">
           <TouchableOpacity
@@ -415,6 +501,11 @@ export default function VocabBankScreen() {
           </TouchableOpacity>
         </View>
       </View>
+      {renameMessage ? (
+        <Text style={styles.renameMessage} accessibilityRole="alert">
+          {renameMessage}
+        </Text>
+      ) : null}
 
       <View style={styles.header}>
         <SearchBar
@@ -508,9 +599,12 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F7F5FD' },
 
   topBar: {
-    height: 36,
+    minHeight: 36,
     marginHorizontal: 16,
     marginTop: 0,
+  },
+  topBarEditing: {
+    minHeight: 48,
   },
   headerRow: {
     flex: 1,
@@ -540,12 +634,75 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-90deg' }],
   },
   topBarTitle: {
+    flexShrink: 1,
+    minWidth: 0,
     textAlign: 'center',
     fontFamily: HomeFonts.interSemiBold,
     fontSize: 22,
     lineHeight: 27,
     color: '#25262B',
     includeFontPadding: false,
+  },
+  titleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    maxWidth: '100%',
+  },
+  pencilBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(94,81,164,0.15)',
+    flexShrink: 0,
+  },
+  editRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    width: '100%',
+  },
+  nameField: {
+    flex: 1,
+    height: 48,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.4)',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 15,
+    paddingVertical: 0,
+    fontFamily: HomeFonts.jakartaMedium,
+    fontWeight: 'normal',
+    fontSize: 16,
+    lineHeight: 24,
+    color: '#25262B',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+  },
+  nameSave: {
+    height: 48,
+    minWidth: 0,
+    paddingHorizontal: 14,
+    paddingVertical: 0,
+    borderRadius: 12,
+  },
+  nameSaveLabel: {
+    fontFamily: HomeFonts.interSemiBold,
+    fontWeight: 'normal',
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  renameMessage: {
+    marginTop: 8,
+    marginHorizontal: 16,
+    fontFamily: HomeFonts.jakartaMedium,
+    fontWeight: 'normal',
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#F74856',
   },
 
   header: {
