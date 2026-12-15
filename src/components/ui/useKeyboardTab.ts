@@ -7,32 +7,42 @@ import {
   type KeyboardTabKind,
 } from './keyboardTab'
 
+type TransitionEvent = { data?: { closing?: boolean } }
+
 type StackTransition = {
-  addListener(type: 'transitionStart' | 'transitionEnd', callback: () => void): () => void
+  addListener(
+    type: 'transitionStart' | 'transitionEnd',
+    callback: (event: TransitionEvent) => void,
+  ): () => void
 }
 
-/** True from the first paint until the stack transition ends, and again while leaving. */
+/**
+ * True on the first paint and while a stack transition is running.
+ * If the open transition already finished before this effect subscribed,
+ * the next frame clears it. There is no timer.
+ */
 export function useScreenTransitioning(): boolean {
   const navigation = useNavigation() as StackTransition
   const [transitioning, setTransitioning] = useState(true)
 
   useEffect(() => {
-    let pending = true
+    let sawMotion = false
     const start = navigation.addListener('transitionStart', () => {
-      pending = false
+      sawMotion = true
       setTransitioning(true)
     })
-    const end = navigation.addListener('transitionEnd', () => {
-      pending = false
+    const end = navigation.addListener('transitionEnd', event => {
+      sawMotion = true
+      setTransitioning(Boolean(event?.data?.closing))
+    })
+    const frame = requestAnimationFrame(() => {
+      if (sawMotion) return
       setTransitioning(false)
     })
-    const fallback = setTimeout(() => {
-      if (pending) setTransitioning(false)
-    }, 700)
     return () => {
       start()
       end()
-      clearTimeout(fallback)
+      cancelAnimationFrame(frame)
     }
   }, [navigation])
 

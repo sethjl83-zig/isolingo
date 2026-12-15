@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-14: On iOS the keyboard chevron swaps when the keyboard starts to move, and the tab still rides the close. Android still swaps when the keyboard has opened or closed. The up chevron on Build Your Own, Add Missing Word, and Vocab Bank shows on the next frame after the slide, with no 700 ms wait. Flip and Submit sit 6 points higher above the word row, and that space is in the Production fit.
 - 2026-12-14: Spanish definite cards for agua, águila, ala, aula, and hambre show "Special case: see more." on the first try when the answer is la plus that noun. The spelling hint stays off for that try. The popup names the card's noun. Got it stays on screen if the text scrolls.
 - 2026-12-14: English-to-German Production cards no longer hit a missing TILE_GAP when the gender tiles render. The row reads the same 20-point gap the fit uses, and lowers it only when the fit does.
 - 2026-12-13: A user-built list can be renamed from its edit screen. The pencil sits to the right of the name. A curated list has no pencil. Saving changes only the name. Decks, stats, and the default list stay on the list id.

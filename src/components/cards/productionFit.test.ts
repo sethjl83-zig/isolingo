@@ -25,8 +25,8 @@ function near(actual: number, expected: number) {
 }
 
 assert.equal(WORD_STRIP_KEYBOARD_GAP, 6)
-assert.equal(KEYBOARD_OPEN_ROW_PAD, 8)
-assert.equal(productionBottomHeight(1), 175)
+assert.equal(KEYBOARD_OPEN_ROW_PAD, 14)
+assert.equal(productionBottomHeight(1), 181)
 
 assert.equal(SENSE_LABEL_LINE_HEIGHT, 24)
 assert.equal(senseLabelLineHeight(1), 24)
@@ -75,8 +75,15 @@ for (const fontScale of scales) {
   const without = resolveProductionFit(phone({ ...se, keyboardHeight: 216, fontScale, hasTiles: false }))
   assert.equal(without.tileHeight, TILE_HEIGHT)
   assert.equal(without.tileGap, TILE_GAP)
-  assert.equal(without.fits, true, `no tiles, SE 216, text ${fontScale}`)
   assert.ok(!without.steps.includes('tiles') && !without.steps.includes('gap'))
+  if (fontScale < 1.3) {
+    assert.equal(without.fits, true, `no tiles, SE 216, text ${fontScale}`)
+    assert.deepEqual(without.steps, [])
+  } else {
+    assert.equal(without.fits, false, 'no tiles, SE 216, text 1.3 scrolls after the prompt step')
+    assert.deepEqual(without.steps, ['prompt'])
+    near(without.promptScale, PROMPT_SCALE_MIN)
+  }
 }
 
 const full = productionBlockHeight(1, 1, TILE_HEIGHT)
@@ -105,7 +112,7 @@ assert.equal(barely.promptScale, 1)
 assert.equal(barely.fits, true)
 
 const se216 = resolveProductionFit(phone({ ...se, keyboardHeight: 216 }))
-assert.equal(se216.fits, true)
+assert.equal(se216.fits, false)
 assert.equal(se216.tileGap, TILE_GAP_MIN)
 assert.equal(germanTileRowMargin(se216.tileGap), TILE_GAP_MIN)
 assert.equal(se216.tileHeight, TILE_HEIGHT_MIN)

@@ -6,6 +6,7 @@ import {
   TextInput,
   type KeyboardEvent,
 } from 'react-native'
+import { keyboardMotionStep, type KeyboardMotionEvent } from './keyboardTab'
 
 /**
  * Taller of the two iPhone keyboards this app meets (with the suggestion bar).
@@ -104,19 +105,30 @@ export function syncKeyboardInset() {
   publish({ height: 0, visible: false, measured: lastMeasured > 0 })
 }
 
+function motionEvent(kind: 'show' | 'hide' | 'change', settle: boolean): KeyboardMotionEvent {
+  if (kind === 'show') return settle ? 'didShow' : 'willShow'
+  if (kind === 'hide') return settle ? 'didHide' : 'willHide'
+  return 'change'
+}
+
 function onFrame(event: KeyboardEvent, kind: 'show' | 'hide' | 'change', settle: boolean) {
-  const height = keyboardHeightFromFrame(event.endCoordinates, Dimensions.get('screen').height)
-  if (height > 0 && kind !== 'hide') {
-    lastMeasured = height
-    publish({ height, visible: true, measured: true })
-    return
-  }
-  // willHide reports the keyboard off screen while it is still covering the buttons.
-  // A did-event is the one that clears the height.
-  if (kind === 'hide' ? settle : settle && height <= 0) {
+  const frameHeight = keyboardHeightFromFrame(event.endCoordinates, Dimensions.get('screen').height)
+  const next = keyboardMotionStep({
+    platform: Platform.OS === 'ios' ? 'ios' : 'android',
+    event: motionEvent(kind, settle),
+    settle,
+    frameHeight,
+    current: { height: snapshot.height, visible: snapshot.visible },
+  })
+  if (next.height > 0) lastMeasured = next.height
+  if (next.height === 0 && snapshot.height > 0) {
     noteRestingWindowHeight(Dimensions.get('window').height)
-    publish({ height: 0, visible: false, measured: lastMeasured > 0 })
   }
+  publish({
+    height: next.height,
+    visible: next.visible,
+    measured: next.height > 0 || lastMeasured > 0,
+  })
 }
 
 /** Attach keyboard listeners once, as soon as this module is imported at app launch. */
