@@ -45,11 +45,10 @@ export default function ConfirmSheet({ title, message, buttons, onDismiss }: Pro
   ];
 
   return (
-    <CenteredOverlay onBackdropPress={onDismiss}>
-        <View style={styles.copy}>
-          <Text style={styles.title}>{title}</Text>
-          {message ? <Text style={styles.message}>{message}</Text> : null}
-        </View>
+    <CenteredOverlay
+      onBackdropPress={onDismiss}
+      header={<Text style={styles.title}>{title}</Text>}
+      footer={
         <View style={styles.actions}>
           {ordered.map((button, index) => {
             const cancel = button.style === 'cancel';
@@ -73,12 +72,14 @@ export default function ConfirmSheet({ title, message, buttons, onDismiss }: Pro
             );
           })}
         </View>
+      }
+    >
+      {message ? <Text style={styles.message}>{message}</Text> : null}
     </CenteredOverlay>
   );
 }
 
 const styles = StyleSheet.create({
-  copy: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },
   title: {
     fontFamily: HomeFonts.interSemiBold,
     fontWeight: 'normal',
@@ -92,6 +93,7 @@ const styles = StyleSheet.create({
     fontSize: 14.8,
     lineHeight: 20,
     textAlign: 'center',
+    alignSelf: 'stretch',
     color: 'rgba(0,0,0,0.6)',
   },
   actions: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },

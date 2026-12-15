@@ -145,6 +145,8 @@ function closestAcceptedForm(
  * 2. First miss: spelling hint when the typed text is 1 or 2 edits from this
  *    card's own accepted answers, and the difference is not only capitals or
  *    diacritics. German tiles do this only when the gender tile is already right.
+ *    Spanish definite "la" plus agua, águila, ala, aula, or hambre skips that
+ *    spelling hint and shows the special-case note. productionFirstMiss decides.
  * 3. Otherwise the first miss is "Not quite — try again".
  * 4. On the revealed answer, German tiles add "(wrong gender)" and
  *    "(check capitalization)" only when the noun itself matches. French and

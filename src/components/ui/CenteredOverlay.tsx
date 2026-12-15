@@ -27,6 +27,10 @@ type Props = {
    * first frame and ignore the keyboard height.
    */
   closesKeyboard?: boolean;
+  /** Stays above the scrolling body. The Got it title uses this. */
+  header?: React.ReactNode;
+  /** Stays below the scrolling body. The Got it button uses this. */
+  footer?: React.ReactNode;
 };
 
 /**
@@ -43,12 +47,17 @@ export default function CenteredOverlay({
   zIndex = 20,
   inModal = false,
   closesKeyboard = false,
+  header,
+  footer,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const scrimRef = useRef<View>(null);
   const [frame, setFrame] = useState({ y: 0, height: windowHeight });
   const [contentHeight, setContentHeight] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const [bodyHeight, setBodyHeight] = useState(0);
   const keyboard = useSyncExternalStore(subscribeKeyboardInset, getKeyboardInset, getKeyboardInset);
 
   useEffect(() => {
@@ -95,6 +104,13 @@ export default function CenteredOverlay({
   const available = Math.max(0, frameHeight - paddingTop - paddingBottom);
   const sheetWidth = Math.min(SHEET_MAX_WIDTH, windowWidth - OVERLAY_EDGE * 2);
   const sheetHeight = contentHeight > 0 ? Math.min(contentHeight, available) : undefined;
+  const pinned = header != null || footer != null;
+  const bodyMax = Math.max(0, available - headerHeight - footerHeight);
+  const bodyShown = bodyHeight > 0 ? Math.min(bodyHeight, bodyMax) : undefined;
+  const pinnedHeight =
+    headerHeight + footerHeight > 0 && bodyShown !== undefined
+      ? headerHeight + bodyShown + footerHeight
+      : undefined;
 
   return (
     <View
@@ -115,24 +131,76 @@ export default function CenteredOverlay({
           { paddingTop, paddingBottom },
         ]}
       >
-        <ScrollView
-          style={[
-            styles.sheet,
-            { width: sheetWidth, maxHeight: available },
-            sheetHeight !== undefined ? { height: sheetHeight } : null,
-          ]}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          bounces={false}
-          showsVerticalScrollIndicator={contentHeight > available}
-          nestedScrollEnabled
-          onContentSizeChange={(_, height) => {
-            const next = Math.ceil(height);
-            setContentHeight(current => (current === next ? current : next));
-          }}
-        >
-          {children}
-        </ScrollView>
+        {pinned ? (
+          <View
+            style={[
+              styles.sheet,
+              { width: sheetWidth, maxHeight: available },
+              pinnedHeight !== undefined ? { height: pinnedHeight } : null,
+            ]}
+          >
+            {header ? (
+              <View
+                style={styles.header}
+                onLayout={event => {
+                  const next = Math.ceil(event.nativeEvent.layout.height);
+                  setHeaderHeight(current => (current === next ? current : next));
+                }}
+              >
+                {header}
+              </View>
+            ) : null}
+            <ScrollView
+              style={{
+                maxHeight: bodyMax,
+                width: '100%',
+                flexGrow: 0,
+                ...(bodyShown !== undefined ? { height: bodyShown } : null),
+              }}
+              contentContainerStyle={styles.body}
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+              nestedScrollEnabled
+              showsVerticalScrollIndicator={bodyHeight > bodyMax}
+              onContentSizeChange={(_, height) => {
+                const next = Math.ceil(height);
+                setBodyHeight(current => (current === next ? current : next));
+              }}
+            >
+              {children}
+            </ScrollView>
+            {footer ? (
+              <View
+                style={styles.footer}
+                onLayout={event => {
+                  const next = Math.ceil(event.nativeEvent.layout.height);
+                  setFooterHeight(current => (current === next ? current : next));
+                }}
+              >
+                {footer}
+              </View>
+            ) : null}
+          </View>
+        ) : (
+          <ScrollView
+            style={[
+              styles.sheet,
+              { width: sheetWidth, maxHeight: available },
+              sheetHeight !== undefined ? { height: sheetHeight } : null,
+            ]}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+            showsVerticalScrollIndicator={contentHeight > available}
+            nestedScrollEnabled
+            onContentSizeChange={(_, height) => {
+              const next = Math.ceil(height);
+              setContentHeight(current => (current === next ? current : next));
+            }}
+          >
+            {children}
+          </ScrollView>
+        )}
       </View>
       {inModal ? <ConfirmationBannerSlot /> : null}
     </View>
@@ -163,5 +231,23 @@ const styles = StyleSheet.create({
     padding: 20,
     alignItems: 'center',
     gap: 20,
+  },
+  header: {
+    paddingTop: 20,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    alignSelf: 'stretch',
+  },
+  body: {
+    paddingTop: 10,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+  },
+  footer: {
+    paddingTop: 20,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    alignItems: 'center',
+    alignSelf: 'stretch',
   },
 });

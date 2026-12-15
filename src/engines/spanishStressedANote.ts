@@ -1,19 +1,40 @@
 import type { DeterminerType, PossessivePerson } from '../types/cards';
 import { spanishFeminineTakesEl } from './articleHelper';
-import { getFrenchSpanishGenderHints } from './validationEngine';
+import { getFrenchSpanishGenderHints, normalizeInput, shouldShowTypoHint } from './validationEngine';
 
 /** Hint-strip sentence. "see more" is the tappable part. */
 export const SPANISH_STRESSED_A_NOTE = 'Special case: see more.';
 export const SPANISH_STRESSED_A_LINK = 'see more';
 
-export const SPANISH_STRESSED_A_TITLE = "Why 'el agua'?";
+const EXAMPLES =
+  "It is still feminine: el agua fría, not el agua frío. The plural is regular: las aguas. Nouns that do not start with a stressed 'a' work as usual: la abeja.";
+
+function capitalLemma(lemma: string): string {
+  const trimmed = lemma.trim().normalize('NFC');
+  const chars = [...trimmed];
+  const first = chars[0];
+  if (!first) return trimmed;
+  return first.toLocaleUpperCase('es') + chars.slice(1).join('');
+}
+
+/** Title for this card's noun, for example Why 'el águila'? */
+export function spanishStressedATitle(lemma: string): string {
+  return `Why 'el ${lemma.trim().normalize('NFC')}'?`;
+}
 
 /**
- * The same words for every noun in SPANISH_FEMININE_EL_LEMMAS.
- * agua and abeja are the examples in the explanation, not the set.
+ * Popup body for this card's noun. The examples in the middle stay agua and abeja.
+ * Paragraphs are separated by a blank line.
  */
-export const SPANISH_STRESSED_A_BODY =
-  "Agua is a feminine noun. When a feminine noun starts with a stressed 'a' sound, Spanish uses 'el' (or 'un') in the singular so two 'a' sounds do not run together. It is still feminine: el agua fría, not el agua frío. The plural is regular: las aguas. Nouns that do not start with a stressed 'a' work as usual: la abeja.\n\nFor 'a water', both 'un agua' and 'una agua' are accepted.";
+export function spanishStressedABody(lemma: string): string {
+  const noun = lemma.trim().normalize('NFC');
+  const name = capitalLemma(noun);
+  return [
+    `${name} is a feminine noun. When a feminine noun starts with a stressed 'a' sound, Spanish uses 'el' (or 'un') in the singular so two 'a' sounds do not run together. Same reason we say 'an apple' and not 'a apple'.`,
+    EXAMPLES,
+    `For the indefinite, both 'un ${noun}' and 'una ${noun}' are accepted.`,
+  ].join('\n\n');
+}
 
 export function showsSpanishStressedANote(input: {
   language: string;
@@ -29,12 +50,49 @@ export function showsSpanishStressedANote(input: {
   );
 }
 
+/**
+ * Definite card, and the typed text is "la" plus this noun.
+ * Accents, case, and spacing follow normalizeInput, the same pass the validator uses.
+ */
+export function showsSpanishStressedAFirstMiss(input: {
+  language: string;
+  direction: string;
+  determinerType: DeterminerType | null;
+  lemma: string;
+  typed: string;
+}): boolean {
+  if (input.language !== 'es') return false;
+  if (input.direction !== 'native_to_target') return false;
+  if (input.determinerType !== 'definite') return false;
+  if (!spanishFeminineTakesEl(input.lemma)) return false;
+  const noun = input.lemma.trim().normalize('NFC');
+  return normalizeInput(input.typed) === normalizeInput(`la ${noun}`);
+}
+
+export type ProductionFirstMiss = 'special' | 'spelling' | 'try_again';
+
+/**
+ * First wrong try on an English-to-target card that is not German tiles.
+ * "la" plus one of these nouns shows the special-case note and skips the spelling hint.
+ */
+export function productionFirstMiss(input: {
+  language: string;
+  direction: string;
+  determinerType: DeterminerType | null;
+  lemma: string;
+  typed: string;
+  accepted: string[];
+}): ProductionFirstMiss {
+  if (showsSpanishStressedAFirstMiss(input)) return 'special';
+  if (shouldShowTypoHint(input.typed, input.accepted)) return 'spelling';
+  return 'try_again';
+}
+
 export type ProductionRevealStrip = 'special' | 'wrong_gender' | 'none';
 
 /**
  * What the hint strip shows once the answer is on screen.
  * The special-case note wins over "(wrong gender)" for these nouns.
- * Before the answer is revealed, the strip does not show the note.
  */
 export function productionRevealStrip(input: {
   revealed: boolean;

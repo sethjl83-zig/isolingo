@@ -67,16 +67,17 @@ import {
   validateGermanNoun,
   getGermanNounErrorHints,
   getFrenchSpanishGenderHints,
-  shouldShowTypoHint,
   shouldShowTypoHintForGermanNoun,
   targetToNativeFirstMiss,
 } from '@/src/engines/validationEngine';
 import {
-  SPANISH_STRESSED_A_BODY,
   SPANISH_STRESSED_A_LINK,
   SPANISH_STRESSED_A_NOTE,
-  SPANISH_STRESSED_A_TITLE,
+  productionFirstMiss,
+  showsSpanishStressedAFirstMiss,
   showsSpanishStressedANote,
+  spanishStressedABody,
+  spanishStressedATitle,
 } from '@/src/engines/spanishStressedANote';
 
 const GENDERS: Gender[] = ['masculine', 'feminine', 'neuter'];
@@ -298,10 +299,14 @@ export default function Card1006({
                   card.item.gender ?? '',
                   card.acceptedAnswers,
                 )
-              : shouldShowTypoHint(inputText, [
-                  card.canonicalAnswer,
-                  ...card.acceptedAnswers,
-                ]);
+              : productionFirstMiss({
+                  language,
+                  direction: card.direction,
+                  determinerType: card.determinerType,
+                  lemma: card.item.lemma,
+                  typed: inputText,
+                  accepted: [card.canonicalAnswer, ...card.acceptedAnswers],
+                }) === 'spelling';
         setShowTypoHint(typoHint);
         setCardState('incorrect_1');
       }
@@ -466,14 +471,22 @@ export default function Card1006({
     cardState === 'correct' ||
     cardState === 'incorrect_final' ||
     cardState === 'flipped';
+  const stressedAFirstMiss = showsSpanishStressedAFirstMiss({
+    language,
+    direction: card.direction,
+    determinerType: card.determinerType,
+    lemma: card.item.lemma,
+    typed: inputText,
+  });
   const stressedANote =
-    answerRevealed &&
-    showsSpanishStressedANote({
-      language,
-      direction: card.direction,
-      determinerType: card.determinerType,
-      lemma: card.item.lemma,
-    });
+    (answerRevealed &&
+      showsSpanishStressedANote({
+        language,
+        direction: card.direction,
+        determinerType: card.determinerType,
+        lemma: card.item.lemma,
+      })) ||
+    (cardState === 'incorrect_1' && stressedAFirstMiss);
 
   const feedbackExtra = stressedANote
     ? null
@@ -722,8 +735,8 @@ export default function Card1006({
     </StudyCardLayout>
     {stressedAOpen ? (
       <ConfirmSheet
-        title={SPANISH_STRESSED_A_TITLE}
-        message={SPANISH_STRESSED_A_BODY}
+        title={spanishStressedATitle(card.item.lemma)}
+        message={spanishStressedABody(card.item.lemma)}
         buttons={[{ label: 'Got it' }]}
         onDismiss={() => setStressedAOpen(false)}
       />

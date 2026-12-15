@@ -7,10 +7,12 @@ import { getDisplayForm, getEnglishDeterminerPrompt } from './articleHelper.ts';
 import { generateCard1006 } from './cardGenerator.ts';
 import { validateAnswer } from './validationEngine.ts';
 import {
-  SPANISH_STRESSED_A_BODY,
   SPANISH_STRESSED_A_NOTE,
+  productionFirstMiss,
   productionRevealStrip,
   showsSpanishStressedANote,
+  spanishStressedABody,
+  spanishStressedATitle,
 } from './spanishStressedANote.ts';
 
 function word(language: 'de' | 'fr' | 'es', id: string): VocabItem {
@@ -75,10 +77,24 @@ assert.equal(
   false,
 );
 
-assert.equal(SPANISH_STRESSED_A_BODY.includes('águila'), false);
-assert.equal(SPANISH_STRESSED_A_BODY.includes('aula'), false);
-assert.equal(SPANISH_STRESSED_A_BODY.includes('hambre'), false);
 assert.equal(SPANISH_STRESSED_A_NOTE, 'Special case: see more.');
+
+const popupLemmas = ['agua', 'águila', 'ala', 'aula', 'hambre'] as const;
+const examples =
+  "It is still feminine: el agua fría, not el agua frío. The plural is regular: las aguas. Nouns that do not start with a stressed 'a' work as usual: la abeja.";
+for (const lemma of popupLemmas) {
+  const title = spanishStressedATitle(lemma);
+  const body = spanishStressedABody(lemma);
+  const parts = body.split('\n\n');
+  const name = lemma[0].toLocaleUpperCase('es') + lemma.slice(1);
+  assert.equal(title, `Why 'el ${lemma}'?`);
+  assert.equal(parts.length, 3, lemma);
+  assert.equal(parts[0].startsWith(`${name} is a feminine noun.`), true, lemma);
+  assert.equal(parts[0].includes("Same reason we say 'an apple' and not 'a apple'."), true, lemma);
+  assert.equal(parts[1], examples, lemma);
+  assert.equal(parts[2], `For the indefinite, both 'un ${lemma}' and 'una ${lemma}' are accepted.`, lemma);
+  assert.equal(body.includes('\n\n'), true);
+}
 
 type Row = {
   prompt: string;
@@ -147,8 +163,106 @@ const rows: Row[] = [
   row(germanHouse, 'de', germanHouse.canonicalAnswer),
 ];
 
-const hiddenUntilReveal = row(theWater, 'es', 'la agua', false);
-assert.equal(hiddenUntilReveal.strip, 'none');
+function firstMiss(
+  card: ReturnType<typeof cardOf>,
+  language: 'de' | 'fr' | 'es',
+  typed: string,
+) {
+  return productionFirstMiss({
+    language,
+    direction: card.direction,
+    determinerType: card.determinerType,
+    lemma: card.item.lemma,
+    typed,
+    accepted: [card.canonicalAnswer, ...card.acceptedAnswers],
+  });
+}
+
+const ala = word('es', 'es_ala');
+const aula = word('es', 'es_aula');
+const hambre = word('es', 'es_hambre');
+const theWing = cardOf(ala, 'es', 'definite');
+const theClassroom = cardOf(aula, 'es', 'definite');
+const theHunger = cardOf(hambre, 'es', 'definite');
+
+type FirstRow = {
+  prompt: string;
+  typed: string;
+  correct: boolean;
+  miss: string;
+  strip: string;
+};
+
+const firstRows: FirstRow[] = [
+  ['la agua', theWater],
+  ['el aqua', theWater],
+  ['la águila', theEagle],
+  ['la aguila', theEagle],
+  ['la ala', theWing],
+  ['la aula', theClassroom],
+  ['la hambre', theHunger],
+  ['la casa', theHouse],
+  ['el casa', theHouse],
+  ['la agua', aWater],
+].map(([typed, card]) => {
+  const answer = card as ReturnType<typeof cardOf>;
+  const text = typed as string;
+  const result = validateAnswer(text, answer.canonicalAnswer, answer.acceptedAnswers, answer.direction);
+  const miss = firstMiss(answer, 'es', text);
+  const revealed = productionRevealStrip({
+    revealed: true,
+    language: 'es',
+    direction: answer.direction,
+    determinerType: answer.determinerType,
+    possessivePerson: answer.possessivePerson,
+    lemma: answer.item.lemma,
+    gender: answer.item.gender,
+    alternateNouns: answer.item.alternateTargetAnswers ?? [],
+    typed: text,
+  });
+  const missLabel = result.correct
+    ? 'none'
+    : miss === 'special'
+      ? SPANISH_STRESSED_A_NOTE
+      : miss === 'spelling'
+        ? 'check your spelling'
+        : 'try again';
+  return {
+    prompt: answer.prompt,
+    typed: text,
+    correct: result.correct,
+    miss: missLabel,
+    strip: revealed === 'special' ? SPANISH_STRESSED_A_NOTE : revealed === 'wrong_gender' ? '(wrong gender)' : 'none',
+  };
+});
+
+const firstExpected = [
+  ['the water', 'la agua', false, SPANISH_STRESSED_A_NOTE],
+  ['the water', 'el aqua', false, 'check your spelling'],
+  ['the eagle', 'la águila', false, SPANISH_STRESSED_A_NOTE],
+  ['the eagle', 'la aguila', false, 'try again'],
+  ['the wing', 'la ala', false, SPANISH_STRESSED_A_NOTE],
+  ['the classroom', 'la aula', false, SPANISH_STRESSED_A_NOTE],
+  ['the hunger', 'la hambre', false, SPANISH_STRESSED_A_NOTE],
+  ['the house', 'la casa', true, 'none'],
+  ['the house', 'el casa', false, 'check your spelling'],
+  ['a water', 'la agua', false, 'check your spelling'],
+] as const;
+
+firstRows.forEach((entry, index) => {
+  const want = firstExpected[index];
+  assert.equal(entry.prompt, want[0], entry.prompt);
+  assert.equal(entry.typed, want[1]);
+  assert.equal(entry.correct, want[2], `${entry.prompt} | ${entry.typed}`);
+  assert.equal(entry.miss, want[3], `${entry.prompt} | ${entry.typed} | ${entry.miss}`);
+});
+
+const houseReveal = firstRows.find(entry => entry.typed === 'el casa');
+assert.equal(houseReveal?.strip, '(wrong gender)');
+assert.equal(houseReveal?.miss, 'check your spelling');
+const aqua = firstRows.find(entry => entry.typed === 'el aqua');
+assert.equal(aqua?.miss, 'check your spelling');
+assert.equal(aqua?.strip, SPANISH_STRESSED_A_NOTE);
 
 const expected = [
   ['the water', 'el agua', true, SPANISH_STRESSED_A_NOTE],
@@ -170,6 +284,11 @@ rows.forEach((entry, index) => {
   assert.equal(entry.strip, want[3], `${entry.prompt} | ${entry.typed} | ${entry.strip}`);
 });
 
+console.log('prompt | typed | correct | first try | after reveal');
+for (const entry of firstRows) {
+  console.log(`${entry.prompt} | ${entry.typed} | ${entry.correct ? 'correct' : 'wrong'} | ${entry.miss} | ${entry.strip}`);
+}
+console.log('--- revealed ---');
 console.log('prompt | typed | correct | hint strip');
 for (const entry of rows) {
   console.log(`${entry.prompt} | ${entry.typed} | ${entry.correct ? 'correct' : 'wrong'} | ${entry.strip}`);

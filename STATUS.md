@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-14: Spanish definite cards for agua, águila, ala, aula, and hambre show "Special case: see more." on the first try when the answer is la plus that noun. The spelling hint stays off for that try. The popup names the card's noun. Got it stays on screen if the text scrolls.
 - 2026-12-14: English-to-German Production cards no longer hit a missing TILE_GAP when the gender tiles render. The row reads the same 20-point gap the fit uses, and lowers it only when the fit does.
 - 2026-12-13: A user-built list can be renamed from its edit screen. The pencil sits to the right of the name. A curated list has no pencil. Saving changes only the name. Decks, stats, and the default list stay on the list id.
 - 2026-12-13: Build Your Own, Add Missing Word, and Vocab Bank show an up chevron on the keyboard tab while the keyboard is down. Tapping it focuses the last field, or the first field if none has been focused. The down chevron is unchanged when the keyboard is up. Add Existing Word and the study cards do not show it.
