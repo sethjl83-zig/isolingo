@@ -4,7 +4,11 @@
  * prompt shrink only when that stack does not fit, and only in that order.
  */
 import { keyboardOverlapInWindow } from '@/src/components/ui/overlayPlacement'
-import { ACTION_PAD_BOTTOM_KEYBOARD, KEYBOARD_OPEN_ROW_PAD } from '@/src/components/ui/wordStripInset'
+import {
+  ACTION_PAD_BOTTOM_KEYBOARD,
+  ACTION_PAD_BOTTOM_KEYBOARD_TIGHT,
+  KEYBOARD_OPEN_ROW_PAD,
+} from '@/src/components/ui/wordStripInset'
 
 /** Line under the prompt. Text size scales it; a View does not, so callers multiply. */
 export const SENSE_LABEL_LINE_HEIGHT = 24
@@ -38,7 +42,6 @@ const HEADER_MARGIN = 6
 /** Bottom chrome while the keyboard is open. Matches FeedbackNote, the action bar, and the word row. */
 const FEEDBACK_MARGIN_KEYBOARD = 6
 const ACTION_HEIGHT = 48
-const ACTION_PAD_KEYBOARD = ACTION_PAD_BOTTOM_KEYBOARD
 const STRIP_PAD_KEYBOARD = KEYBOARD_OPEN_ROW_PAD - ACTION_PAD_BOTTOM_KEYBOARD
 const STRIP_BUTTON_PAD = 12
 const STRIP_BUTTON_BORDER = 2
@@ -69,6 +72,8 @@ export type ProductionFit = {
   /** Scroll viewport, prompt through the tiles. Negative when the chrome itself does not fit. */
   viewport: number
   blockHeight: number
+  /** Padding under Flip and Submit. 8 when nothing tightens. 2 when the raise would tighten. */
+  actionPad: number
 }
 
 export function senseLabelLineHeight(fontScale: number): number {
@@ -114,23 +119,29 @@ export function productionHeaderHeight(fontScale: number): number {
   return HEADER_ROW_LINE * fontScale + HEADER_SLIDER + 2 + HEADER_CAPTION * fontScale + HEADER_MARGIN
 }
 
-export function productionBottomHeight(fontScale: number): number {
+export function productionBottomHeight(
+  fontScale: number,
+  actionPad: number = ACTION_PAD_BOTTOM_KEYBOARD,
+): number {
   const feedbackLine = 20 * fontScale
   const feedback = Math.round((15 + Math.max(20, feedbackLine) + 15) * 0.9)
   const hint = Math.round(4 + 2 + 12 + STRIP_LINE * fontScale)
   const stripButton =
     STRIP_BUTTON_PAD + STRIP_BUTTON_BORDER + Math.max(STRIP_ICON, STRIP_LINE * fontScale)
-  return feedback + hint + FEEDBACK_MARGIN_KEYBOARD + ACTION_HEIGHT + ACTION_PAD_KEYBOARD + STRIP_PAD_KEYBOARD + stripButton
+  return feedback + hint + FEEDBACK_MARGIN_KEYBOARD + ACTION_HEIGHT + actionPad + STRIP_PAD_KEYBOARD + stripButton
 }
 
-export function productionScrollViewport(input: ProductionFitInput): number {
+export function productionScrollViewport(
+  input: ProductionFitInput,
+  actionPad: number = ACTION_PAD_BOTTOM_KEYBOARD,
+): number {
   const overlap = keyboardOverlapInWindow(
     input.screenHeight,
     input.windowHeight,
     input.keyboardHeight,
   )
   const available = input.windowHeight - input.insetTop - overlap
-  return available - productionHeaderHeight(input.fontScale) - productionBottomHeight(input.fontScale)
+  return available - productionHeaderHeight(input.fontScale) - productionBottomHeight(input.fontScale, actionPad)
 }
 
 const FULL: Pick<ProductionFit, 'tileGap' | 'tileHeight' | 'promptScale' | 'steps'> = {
@@ -147,9 +158,9 @@ const FULL: Pick<ProductionFit, 'tileGap' | 'tileHeight' | 'promptScale' | 'step
  * then comes down toward 44, and the prompt toward 90 percent. Each later step
  * stops once the tiles fit.
  */
-export function resolveProductionFit(input: ProductionFitInput): ProductionFit {
+function resolveProductionFitWithPad(input: ProductionFitInput, actionPad: number): ProductionFit {
   const senseLabelLine = senseLabelLineHeight(input.fontScale)
-  const viewport = productionScrollViewport(input)
+  const viewport = productionScrollViewport(input, actionPad)
   const tileSpace = input.hasTiles ? TILE_HEIGHT : 0
   const base = {
     senseLabelLine,
@@ -157,6 +168,7 @@ export function resolveProductionFit(input: ProductionFitInput): ProductionFit {
     ...FULL,
     blockHeight: productionBlockHeight(input.fontScale, 1, tileSpace),
     fits: true,
+    actionPad,
   }
 
   if (input.keyboardHeight <= 0) return base
@@ -205,5 +217,16 @@ export function resolveProductionFit(input: ProductionFitInput): ProductionFit {
     steps,
     viewport,
     blockHeight,
+    actionPad,
   }
+}
+
+/**
+ * Try the 8-point gap under Flip and Submit. If that needs any tightening,
+ * drop the extra 6 points and use the fit from the 2-point gap instead.
+ */
+export function resolveProductionFit(input: ProductionFitInput): ProductionFit {
+  const raised = resolveProductionFitWithPad(input, ACTION_PAD_BOTTOM_KEYBOARD)
+  if (input.keyboardHeight <= 0 || raised.steps.length === 0) return raised
+  return resolveProductionFitWithPad(input, ACTION_PAD_BOTTOM_KEYBOARD_TIGHT)
 }

@@ -49,7 +49,6 @@ import {
   getKeyboardInset,
   subscribeKeyboardInset,
 } from '@/src/components/ui/keyboardInsets';
-import { ACTION_PAD_BOTTOM_KEYBOARD } from '@/src/components/ui/wordStripInset';
 import {
   PROMPT_FONT_SIZE,
   PROMPT_LINE_HEIGHT,
@@ -546,7 +545,7 @@ export default function Card1006({
       bottomBar={
         <View style={styles.bottomColumn}>
           {feedbackMain}
-          <View style={[studyChrome.bottomBar, keyboardOpen && styles.bottomBarKeyboard]}>
+          <View style={[studyChrome.bottomBar, keyboardOpen && { paddingBottom: fit.actionPad }]}>
           <StudyButton
             label="Flip"
             variant="secondary"
@@ -791,7 +790,6 @@ const styles = StyleSheet.create({
   },
   inputKeyboard: { marginBottom: 4 },
   feedbackKeyboard: { marginBottom: 6 },
-  bottomBarKeyboard: { paddingBottom: ACTION_PAD_BOTTOM_KEYBOARD },
   inputCorrect: {
     backgroundColor: 'rgba(56,161,154,0.05)',
     borderColor: '#38A19A',

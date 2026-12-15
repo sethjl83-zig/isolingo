@@ -10,8 +10,11 @@ export const WORD_STRIP_KEYBOARD_GAP = 6
 /** Padding above the word buttons while the keyboard is open. Was 4. */
 export const WORD_STRIP_PAD_TOP_KEYBOARD = 0
 
-/** Padding under Flip/Submit while the keyboard is open. Was 2. */
+/** Padding under Flip/Submit while the keyboard is open, when the card is not tightening. Was 2. */
 export const ACTION_PAD_BOTTOM_KEYBOARD = 8
+
+/** Padding under Flip/Submit when the raised gap would force a tightening step. */
+export const ACTION_PAD_BOTTOM_KEYBOARD_TIGHT = 2
 
 /** Word-row pads plus the space under Flip/Submit. The keyboard gap stays 6. */
 export const KEYBOARD_OPEN_ROW_PAD =

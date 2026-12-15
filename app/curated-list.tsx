@@ -3,7 +3,7 @@
  * Single-select topic picker. Tapping a topic reuses a list with that exact
  * name, or creates one, then continues.
  */
-import React, { useRef, useMemo, useCallback, useEffect } from 'react';
+import React, { useRef, useMemo, useCallback, useEffect, useState } from 'react';
 import { getAddListLaunchSource } from './add-list';
 import { View, Text, Image, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -23,6 +23,12 @@ import type { SingleListLaunch } from '@/src/utils/listDeckLaunch';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import { BASIC_WORDS_KEY, TopicIcon } from '@/src/components/lists/TopicIcon';
 import { LIST_ICON_WELL } from '@/src/components/lists/listTopicIcon';
+import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
+import {
+  TOPIC_ADDED_MESSAGE,
+  TOPIC_ADDED_PAUSE_MS,
+  topicsStillToAdd,
+} from '@/src/utils/availableTopics';
 
 // ── Category config ───────────────────────────────────────────────────────────
 
@@ -108,7 +114,12 @@ export default function CuratedListScreen() {
   const palette = Colors[scheme];
 
   const language = state.languageSelected;
+  const showConfirmation = useConfirmation();
   const busyRef = useRef(false);
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const pauseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pauseCancelled = useRef(false);
+  const pauseResolve = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (isReady && !language) router.replace('/');
@@ -116,9 +127,20 @@ export default function CuratedListScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (pauseTimer.current) return;
       busyRef.current = false;
+      setPendingKey(null);
     }, []),
   );
+
+  useEffect(() => {
+    return () => {
+      pauseCancelled.current = true;
+      if (pauseTimer.current) clearTimeout(pauseTimer.current);
+      pauseTimer.current = null;
+      pauseResolve.current?.();
+    };
+  }, []);
 
   const entries: CuratedEntry[] = useMemo(() => {
     if (!language) return [];
@@ -153,6 +175,11 @@ export default function CuratedListScreen() {
     return result;
   }, [language]);
 
+  const visibleEntries = useMemo(() => {
+    if (!language) return [];
+    return topicsStillToAdd(entries, getLanguagePools(language), language, pendingKey);
+  }, [entries, getLanguagePools, language, pendingKey]);
+
   const continueWithList = useCallback(async (pool: Pool) => {
     const { source } = getAddListLaunchSource();
     if (source === 'study_mode') {
@@ -164,9 +191,33 @@ export default function CuratedListScreen() {
     router.dismiss(2);
   }, [router, state.studyTypeSelected]);
 
+  const waitForAddedPause = useCallback(() => {
+    return new Promise<void>(resolve => {
+      pauseResolve.current = resolve;
+      pauseTimer.current = setTimeout(() => {
+        pauseTimer.current = null;
+        pauseResolve.current = null;
+        resolve();
+      }, TOPIC_ADDED_PAUSE_MS);
+    });
+  }, []);
+
+  const leaveNow = useCallback(() => {
+    if (pauseTimer.current) {
+      clearTimeout(pauseTimer.current);
+      pauseTimer.current = null;
+      pauseCancelled.current = true;
+      pauseResolve.current?.();
+      pauseResolve.current = null;
+    }
+    router.back();
+  }, [router]);
+
   const handleTopicPress = useCallback(async (entry: CuratedEntry) => {
     if (!language || busyRef.current || entry.words.length === 0) return;
     busyRef.current = true;
+    pauseCancelled.current = false;
+    setPendingKey(entry.key);
     try {
       const existing = getLanguagePools(language).find(pool => pool.name === entry.displayName);
       const wordCount = existing ? existing.words.length : entry.words.length;
@@ -194,6 +245,10 @@ export default function CuratedListScreen() {
         updatePool(pool.id, { deckSize: wordCount, deckSizeChosen: true });
       }
 
+      showConfirmation(TOPIC_ADDED_MESSAGE);
+      await waitForAddedPause();
+      if (pauseCancelled.current) return;
+
       if (wordCount > 10 && !pool.deckSizeChosen) {
         const { source } = getAddListLaunchSource();
         if (source === 'study_mode') {
@@ -212,15 +267,18 @@ export default function CuratedListScreen() {
 
       await continueWithList(pool);
     } catch {
-      busyRef.current = false;
+      if (!pauseCancelled.current) {
+        busyRef.current = false;
+        setPendingKey(null);
+      }
     }
-  }, [language, getLanguagePools, createPool, updatePool, router, continueWithList]);
+  }, [language, getLanguagePools, createPool, updatePool, router, continueWithList, showConfirmation, waitForAddedPause]);
 
   useAndroidBackHandler(
     useCallback(() => {
-      router.back();
+      leaveNow();
       return true;
-    }, [router]),
+    }, [leaveNow]),
   );
 
   if (!isReady || !language) return null;
@@ -232,10 +290,14 @@ export default function CuratedListScreen() {
       <TouchableOpacity
         style={[styles.cardShadow, isEmpty && styles.rowDisabled]}
         onPress={() => { void handleTopicPress(entry); }}
-        disabled={isEmpty}
+        disabled={isEmpty || pendingKey != null}
         activeOpacity={isEmpty ? 1 : 0.75}
       >
-        <View style={[styles.card, { borderColor: palette.listCardBorder }]}>
+        <View style={[
+          styles.card,
+          { borderColor: pendingKey === entry.key ? palette.primary : palette.listCardBorder },
+          pendingKey === entry.key && { backgroundColor: hexAlpha(palette.primary, 0.08) },
+        ]}>
           <TopicIcon topicKey={entry.key} wellSize={LIST_ICON_WELL.topic} />
           <View style={styles.rowInfo}>
             <Text style={[styles.rowName, isEmpty && { color: 'rgba(0,0,0,0.45)' }]}>
@@ -260,7 +322,7 @@ export default function CuratedListScreen() {
         </View>
         <View style={styles.headerRow} pointerEvents="box-none">
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={leaveNow}
             hitSlop={8}
             accessibilityLabel="Back"
             style={[styles.backBtn, { backgroundColor: hexAlpha(palette.primary, 0.15) }]}
@@ -270,14 +332,20 @@ export default function CuratedListScreen() {
         </View>
       </View>
 
-      <FlatList
-        data={entries}
-        keyExtractor={e => e.key}
-        renderItem={renderEntry}
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator
-      />
+      {visibleEntries.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>You've added every topic.</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={visibleEntries}
+          keyExtractor={e => e.key}
+          renderItem={renderEntry}
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -334,6 +402,20 @@ const styles = StyleSheet.create({
   },
 
   list: { flex: 1, marginTop: 25 },
+  empty: {
+    flex: 1,
+    marginTop: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+  },
+  emptyText: {
+    fontFamily: HomeFonts.interRegular,
+    fontSize: 16,
+    lineHeight: 22,
+    textAlign: 'center',
+    color: 'rgba(0,0,0,0.6)',
+  },
   listContent: {
     paddingHorizontal: 16,
     paddingTop: 18,

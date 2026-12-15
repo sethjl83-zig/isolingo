@@ -56,6 +56,7 @@ for (const fontScale of scales) {
   assert.equal(fit.tileHeight, TILE_HEIGHT)
   assert.equal(fit.promptScale, 1)
   assert.equal(fit.fits, true)
+  assert.equal(fit.actionPad, 8)
   assert.equal(germanTileRowMargin(fit.tileGap), undefined)
   assert.equal(fit.senseLabelLine, senseLabelLineHeight(fontScale))
 }
@@ -79,10 +80,11 @@ for (const fontScale of scales) {
   if (fontScale < 1.3) {
     assert.equal(without.fits, true, `no tiles, SE 216, text ${fontScale}`)
     assert.deepEqual(without.steps, [])
+    assert.equal(without.actionPad, 8)
   } else {
-    assert.equal(without.fits, false, 'no tiles, SE 216, text 1.3 scrolls after the prompt step')
-    assert.deepEqual(without.steps, ['prompt'])
-    near(without.promptScale, PROMPT_SCALE_MIN)
+    assert.equal(without.fits, true, 'no tiles, SE 216, text 1.3 uses the 2-point pad')
+    assert.equal(without.actionPad, 2)
+    assert.ok(without.steps.includes('prompt'))
   }
 }
 
@@ -103,8 +105,9 @@ function withViewport(viewport: number, fontScale: number, hasTiles: boolean) {
   })
 }
 
-const barely = withViewport(full - 4, 1, true)
+const barely = withViewport(full - 10, 1, true)
 near(barely.viewport, full - 4)
+assert.equal(barely.actionPad, 2)
 assert.deepEqual(barely.steps, ['gap', 'tiles'])
 near(barely.tileGap, 16)
 near(barely.tileHeight, 50)
@@ -112,7 +115,8 @@ assert.equal(barely.promptScale, 1)
 assert.equal(barely.fits, true)
 
 const se216 = resolveProductionFit(phone({ ...se, keyboardHeight: 216 }))
-assert.equal(se216.fits, false)
+assert.equal(se216.fits, true)
+assert.equal(se216.actionPad, 2)
 assert.equal(se216.tileGap, TILE_GAP_MIN)
 assert.equal(germanTileRowMargin(se216.tileGap), TILE_GAP_MIN)
 assert.equal(se216.tileHeight, TILE_HEIGHT_MIN)
