@@ -24,7 +24,7 @@ export default function WordPickerModal({
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType="none"
       onRequestClose={onDismiss}
     >
       <View style={styles.frame}>

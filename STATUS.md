@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-15: Sheets stay invisible until their size, the safe area, and the keyboard height they need are known, then fade in over 150 ms and do not move. A shorter window only shifts a sheet enough to keep it on screen. The confirmation banner keeps the inset it first knew.
 - 2026-12-15: The up chevron on Build Your Own, Add Missing Word, and Vocab Bank no longer waits for the stack appear event. A sheet that leaves the keyboard open keeps the position it opened at. The Spanish "Why 'el agua'?" body is left aligned, with slightly less side padding, and short endings stay together.
 - 2026-12-14: Study a Topic hides topics this language already has, matched by topic key. Adding one shows "Topic added." and waits 800 ms before leaving. Production cards keep the extra 6 points under Flip and Submit only when that space does not force tightening. A card that would tighten uses the old 2-point padding.
 - 2026-12-14: On iOS the keyboard chevron swaps when the keyboard starts to move, and the tab still rides the close. Android still swaps when the keyboard has opened or closed. The up chevron on Build Your Own, Add Missing Word, and Vocab Bank shows on the next frame after the slide, with no 700 ms wait. Flip and Submit sit 6 points higher above the word row, and that space is in the Production fit.

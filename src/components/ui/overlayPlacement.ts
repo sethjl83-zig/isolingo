@@ -132,6 +132,231 @@ export function keepKeyboardPopupTop(input: FrozenPopupInput): number {
   return Math.min(Math.max(placed, minTop), maxTop)
 }
 
+/** Fade used once a sheet's position and size are known. Same length as the keyboard tab. */
+export const POPUP_FADE_MS = 150
+
+export type PopupSnapshot = {
+  closesKeyboard: boolean
+  screenHeight: number
+  windowHeight: number
+  restingWindowHeight: number
+  keyboardHeight: number
+  /** False until a keyboard event or a sync has reported. Height 0 alone is not enough. */
+  keyboardKnown: boolean
+  insetTop: number
+  insetBottom: number
+  insetsKnown: boolean
+  cardHeight: number
+  /** False until the card's height has settled for a frame. */
+  cardKnown: boolean
+  frameY: number
+  frameKnown: boolean
+  /**
+   * The window height has stayed still for a frame.
+   * Close-keyboard sheets use this when the window is still short.
+   */
+  windowSettled: boolean
+}
+
+export type PopupLock = {
+  snapshot: PopupSnapshot
+  locked: boolean
+  /** Window coordinate of the card top. 0 until locked. */
+  top: number
+  /** Top from the moment the sheet locked. Clamp always starts from this. */
+  originTop: number
+  /** Visible card height. Taller content scrolls inside this. */
+  cardHeight: number
+  /** Window the card was placed in. */
+  placedWindowHeight: number
+}
+
+export type PopupEvent =
+  | { type: 'keyboard'; height: number }
+  | { type: 'insets'; top: number; bottom: number }
+  | { type: 'card'; height: number; settled: boolean }
+  | { type: 'frame'; y: number }
+  | { type: 'window'; height: number; restingWindowHeight?: number; settled: boolean }
+
+function closeKeyboardFrame(snapshot: PopupSnapshot) {
+  return overlayFrameForPopup({
+    closesKeyboard: true,
+    screenHeight: snapshot.screenHeight,
+    windowHeight: snapshot.windowHeight,
+    restingWindowHeight: snapshot.restingWindowHeight,
+    keyboardHeight: snapshot.keyboardHeight,
+    insetTop: snapshot.insetTop,
+    insetBottom: snapshot.insetBottom,
+    cardHeight: snapshot.cardHeight,
+  })
+}
+
+/**
+ * A sheet that closes the keyboard is ready when its full-screen target will
+ * not grow. A target that is already the screen is ready immediately. A window
+ * that is still short waits until the keyboard is down and the window has
+ * stopped changing, so a resize in progress is not treated as the full screen.
+ */
+export function closeKeyboardWindowKnown(snapshot: PopupSnapshot): boolean {
+  const frame = closeKeyboardFrame(snapshot)
+  if (frame.windowHeight >= snapshot.screenHeight - 1) return true
+  return snapshot.windowSettled && snapshot.keyboardKnown && snapshot.keyboardHeight <= 0
+}
+
+/** False while a measurement the card needs has not arrived. */
+export function popupReady(snapshot: PopupSnapshot): boolean {
+  if (!snapshot.cardKnown || snapshot.cardHeight <= 0) return false
+  if (!snapshot.insetsKnown || !snapshot.frameKnown) return false
+  if (!snapshot.closesKeyboard) return snapshot.keyboardKnown
+  return closeKeyboardWindowKnown(snapshot)
+}
+
+export type PlacedPopup = {
+  top: number
+  cardHeight: number
+  windowHeight: number
+}
+
+/** Top and visible height from one settled snapshot. */
+export function placePopup(snapshot: PopupSnapshot): PlacedPopup {
+  if (snapshot.closesKeyboard) {
+    const frame = closeKeyboardFrame(snapshot)
+    const band = overlayBand({
+      screenHeight: frame.screenHeight,
+      windowHeight: frame.windowHeight,
+      insetTop: snapshot.insetTop,
+      insetBottom: snapshot.insetBottom,
+      keyboardHeight: 0,
+    })
+    const room = Math.max(0, band.bottom - band.top)
+    const cardHeight = Math.min(snapshot.cardHeight, room)
+    return {
+      top: overlayCardTop({
+        screenHeight: frame.screenHeight,
+        windowHeight: frame.windowHeight,
+        insetTop: snapshot.insetTop,
+        insetBottom: snapshot.insetBottom,
+        keyboardHeight: 0,
+        cardHeight,
+      }),
+      cardHeight,
+      windowHeight: frame.windowHeight,
+    }
+  }
+  const band = overlayBand({
+    screenHeight: snapshot.screenHeight,
+    windowHeight: snapshot.windowHeight,
+    insetTop: snapshot.insetTop,
+    insetBottom: snapshot.insetBottom,
+    keyboardHeight: snapshot.keyboardHeight,
+  })
+  const room = Math.max(0, band.bottom - band.top)
+  const cardHeight = Math.min(snapshot.cardHeight, room)
+  return {
+    top: keepKeyboardPopupTop({
+      openScreenHeight: snapshot.screenHeight,
+      openWindowHeight: snapshot.windowHeight,
+      openKeyboardHeight: snapshot.keyboardHeight,
+      openInsetTop: snapshot.insetTop,
+      openInsetBottom: snapshot.insetBottom,
+      cardHeight,
+      windowHeight: snapshot.windowHeight,
+      insetTop: snapshot.insetTop,
+      insetBottom: snapshot.insetBottom,
+    }),
+    cardHeight,
+    windowHeight: snapshot.windowHeight,
+  }
+}
+
+/**
+ * Shift a locked top only as far as a shorter window requires.
+ * A taller window leaves the top where it was.
+ */
+export function clampLockedPopupTop(input: {
+  top: number
+  cardHeight: number
+  windowHeight: number
+  insetTop: number
+  insetBottom: number
+}): number {
+  const minTop = input.insetTop + OVERLAY_EDGE
+  const maxBottom = input.windowHeight - input.insetBottom - OVERLAY_EDGE
+  const room = Math.max(0, maxBottom - minTop)
+  const visible = Math.min(Math.max(0, input.cardHeight), room)
+  const maxTop = minTop + Math.max(0, room - visible)
+  return Math.min(Math.max(input.top, minTop), maxTop)
+}
+
+function applyPopupEvent(snapshot: PopupSnapshot, event: PopupEvent): PopupSnapshot {
+  if (event.type === 'keyboard') {
+    return { ...snapshot, keyboardHeight: event.height, keyboardKnown: true }
+  }
+  if (event.type === 'insets') {
+    return { ...snapshot, insetTop: event.top, insetBottom: event.bottom, insetsKnown: true }
+  }
+  if (event.type === 'card') {
+    return {
+      ...snapshot,
+      cardHeight: event.height,
+      cardKnown: event.settled && event.height > 0,
+    }
+  }
+  if (event.type === 'frame') {
+    return { ...snapshot, frameY: event.y, frameKnown: true }
+  }
+  return {
+    ...snapshot,
+    windowHeight: event.height,
+    restingWindowHeight: event.restingWindowHeight ?? snapshot.restingWindowHeight,
+    windowSettled: event.settled,
+  }
+}
+
+function lockPopup(snapshot: PopupSnapshot): PopupLock {
+  if (!popupReady(snapshot)) {
+    return { snapshot, locked: false, top: 0, originTop: 0, cardHeight: 0, placedWindowHeight: 0 }
+  }
+  const placed = placePopup(snapshot)
+  return {
+    snapshot,
+    locked: true,
+    top: placed.top,
+    originTop: placed.top,
+    cardHeight: placed.cardHeight,
+    placedWindowHeight: placed.windowHeight,
+  }
+}
+
+export function beginPopup(snapshot: PopupSnapshot): PopupLock {
+  return lockPopup(snapshot)
+}
+
+/**
+ * One measurement or a later change.
+ * Before the sheet is locked, the new value is part of the position.
+ * After it is locked, keyboard, inset, card, and frame events do nothing.
+ * A window event only clamps the locked top.
+ */
+export function stepPopup(state: PopupLock, event: PopupEvent): PopupLock {
+  if (state.locked) {
+    if (event.type !== 'window') return state
+    const snapshot = applyPopupEvent(state.snapshot, event)
+    return {
+      ...state,
+      snapshot,
+      top: clampLockedPopupTop({
+        top: state.originTop,
+        cardHeight: state.cardHeight,
+        windowHeight: event.height,
+        insetTop: state.snapshot.insetTop,
+        insetBottom: state.snapshot.insetBottom,
+      }),
+    }
+  }
+  return lockPopup(applyPopupEvent(state.snapshot, event))
+}
+
 /** Card top for this frame. Closing the keyboard matches the keyboard-down top. */
 export function overlayCardTopForPopup(input: PopupPlacementInput): number {
   const frame = overlayFrameForPopup(input)

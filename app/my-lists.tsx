@@ -381,7 +381,7 @@ export default function MyListsScreen() {
       <Modal
         visible={defaultDialog !== null}
         transparent
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setDefaultDialog(null)}
       >
         <View style={styles.modalFrame}>

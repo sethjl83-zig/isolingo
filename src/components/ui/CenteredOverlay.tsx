@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  Animated,
   View,
   Pressable,
   ScrollView,
@@ -7,10 +8,19 @@ import {
   Dimensions,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmationBannerSlot } from './ConfirmationBanner';
 import { getKeyboardInset, getRestingWindowHeight, noteRestingWindowHeight, subscribeKeyboardInset, syncKeyboardInset } from './keyboardInsets';
-import { OVERLAY_EDGE, keepKeyboardPopupTop, overlayBand, overlayFrameForPopup } from './overlayPlacement';
+import {
+  OVERLAY_EDGE,
+  POPUP_FADE_MS,
+  clampLockedPopupTop,
+  overlayBand,
+  overlayFrameForPopup,
+  placePopup,
+  popupReady,
+  type PopupSnapshot,
+} from './overlayPlacement';
 
 const SHEET_MAX_WIDTH = 340;
 
@@ -35,13 +45,24 @@ type Props = {
   bodyPaddingHorizontal?: number;
 };
 
+type Lock = {
+  top: number;
+  cardHeight: number;
+  insetTop: number;
+  insetBottom: number;
+  frameY: number;
+  windowHeight: number;
+  screenHeight: number;
+  keyboardHeight: number;
+};
+
 /**
- * Shared frame for every sheet and dialog. The card is centered in the safe
- * area. A sheet that leaves the keyboard open centers above it once, from the
- * keyboard height when it opens, and keeps that top if the keyboard then
- * closes. If the window itself changes size, the card shifts only enough to
- * stay on screen. A sheet that closes the keyboard ignores the keyboard height
- * and centers on the full screen from the first frame. A plain view, never a Modal.
+ * Shared frame for every sheet and dialog. The card stays invisible until its
+ * size, the safe area, and the keyboard height it needs are known. It then
+ * fades in at that position and does not move. A shorter window only shifts
+ * it enough to stay on screen. A sheet that leaves the keyboard open uses the
+ * keyboard height from when that position was taken. A sheet that closes the
+ * keyboard centers on the full screen. A plain view, never a Modal.
  */
 export default function CenteredOverlay({
   children,
@@ -53,26 +74,28 @@ export default function CenteredOverlay({
   footer,
   bodyPaddingHorizontal,
 }: Props) {
-  const insets = useSafeAreaInsets();
+  const hookInsets = useSafeAreaInsets();
+  const seeded = initialWindowMetrics?.insets;
+  const insetTop = hookInsets.top > 0 ? hookInsets.top : seeded?.top ?? hookInsets.top;
+  const insetBottom = hookInsets.bottom > 0 ? hookInsets.bottom : seeded?.bottom ?? hookInsets.bottom;
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const scrimRef = useRef<View>(null);
-  const [frame, setFrame] = useState({ y: 0, height: windowHeight });
-  const [contentHeight, setContentHeight] = useState(0);
-  const [headerHeight, setHeaderHeight] = useState(0);
-  const [footerHeight, setFooterHeight] = useState(0);
-  const [bodyHeight, setBodyHeight] = useState(0);
+  const [frameY, setFrameY] = useState(0);
+  const [frameKnown, setFrameKnown] = useState(false);
+  const [cardHeight, setCardHeight] = useState(0);
+  const [cardKnown, setCardKnown] = useState(false);
+  const [insetsKnown, setInsetsKnown] = useState(initialWindowMetrics != null);
+  const [windowSettled, setWindowSettled] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const pieces = useRef({ header: 0, body: 0, footer: 0, content: 0 });
+  const seen = useRef({ header: false, body: false, footer: false, content: false });
+  const cardFrame = useRef<number | null>(null);
+  const lock = useRef<Lock | null>(null);
+  const opacity = useRef(new Animated.Value(0)).current;
+  const fadeStarted = useRef(false);
   const keyboard = useSyncExternalStore(subscribeKeyboardInset, getKeyboardInset, getKeyboardInset);
   const screenHeight = Dimensions.get('screen').height;
-  // Captured on the first render. Later keyboard events must not move the card.
-  const openedAt = useRef(
-    closesKeyboard
-      ? null
-      : {
-          screenHeight,
-          windowHeight,
-          keyboardHeight: keyboard.height,
-        },
-  );
+  const pinned = header != null || footer != null;
 
   useEffect(() => {
     syncKeyboardInset();
@@ -82,124 +105,183 @@ export default function CenteredOverlay({
     if (keyboard.height === 0) noteRestingWindowHeight(windowHeight);
   }, [keyboard.height, windowHeight]);
 
-  const measure = () => {
-    scrimRef.current?.measureInWindow((_x, y, _w, height) => {
-      const next = { y: Math.round(y), height: Math.round(height) };
-      setFrame(current => (current.y === next.y && current.height === next.height ? current : next));
+  useEffect(() => {
+    if (initialWindowMetrics != null) return;
+    const id = requestAnimationFrame(() => setInsetsKnown(true));
+    return () => cancelAnimationFrame(id);
+  }, [hookInsets.top, hookInsets.bottom]);
+
+  useEffect(() => {
+    setWindowSettled(false);
+    const id = requestAnimationFrame(() => setWindowSettled(true));
+    return () => cancelAnimationFrame(id);
+  }, [windowHeight]);
+
+  useEffect(() => {
+    if (!revealed || fadeStarted.current) return;
+    fadeStarted.current = true;
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: POPUP_FADE_MS,
+      useNativeDriver: true,
+    }).start();
+  }, [opacity, revealed]);
+
+  const reportCard = (total: number, complete: boolean) => {
+    if (lock.current || !complete) return;
+    const next = Math.ceil(total);
+    setCardHeight(current => (current === next ? current : next));
+    setCardKnown(false);
+    if (cardFrame.current != null) cancelAnimationFrame(cardFrame.current);
+    cardFrame.current = requestAnimationFrame(() => {
+      if (lock.current) return;
+      setCardKnown(true);
     });
   };
 
-  // Band is in window coordinates. The scrim may already sit below the status
-  // bar, so only the part of the band that falls inside the scrim is padding.
-  // A popup that closes the keyboard ignores that height and uses the full
-  // window, including when Android has not grown the window back yet.
-  // A popup that leaves the keyboard open keeps the top from when it opened.
+  const reportPiece = (key: 'header' | 'body' | 'footer' | 'content', height: number) => {
+    if (lock.current) return;
+    pieces.current[key] = Math.ceil(height);
+    seen.current[key] = true;
+    const complete = pinned
+      ? (header == null || seen.current.header) &&
+        seen.current.body &&
+        (footer == null || seen.current.footer)
+      : seen.current.content;
+    const total = pinned
+      ? pieces.current.header + pieces.current.body + pieces.current.footer
+      : pieces.current.content;
+    reportCard(total, complete);
+  };
+
+  const measureFrame = () => {
+    scrimRef.current?.measureInWindow((_x, y) => {
+      if (lock.current) return;
+      const next = Math.round(y);
+      setFrameY(current => (current === next ? current : next));
+      setFrameKnown(true);
+    });
+  };
+
+  const snapshot: PopupSnapshot = {
+    closesKeyboard,
+    screenHeight,
+    windowHeight,
+    restingWindowHeight: getRestingWindowHeight(),
+    keyboardHeight: keyboard.height,
+    keyboardKnown: keyboard.measured || keyboard.height > 0,
+    insetTop,
+    insetBottom,
+    insetsKnown,
+    cardHeight,
+    cardKnown,
+    frameY,
+    frameKnown,
+    windowSettled,
+  };
+  if (lock.current == null && popupReady(snapshot)) {
+    const placed = placePopup(snapshot);
+    lock.current = {
+      top: placed.top,
+      cardHeight: placed.cardHeight,
+      insetTop,
+      insetBottom,
+      frameY: closesKeyboard ? 0 : frameY,
+      windowHeight: placed.windowHeight,
+      screenHeight,
+      keyboardHeight: closesKeyboard ? 0 : keyboard.height,
+    };
+  }
+  const locked = lock.current;
+  const placedNow = locked ? null : placePopup(snapshot);
+  const displayTop = locked
+    ? clampLockedPopupTop({
+        top: locked.top,
+        cardHeight: locked.cardHeight,
+        windowHeight,
+        insetTop: locked.insetTop,
+        insetBottom: locked.insetBottom,
+      })
+    : placedNow?.top ?? 0;
+  const displayFrameY = locked ? locked.frameY : closesKeyboard ? 0 : frameY;
+  const paddingTop = Math.max(0, displayTop - displayFrameY);
   const layout = overlayFrameForPopup({
     closesKeyboard,
     screenHeight,
     windowHeight,
     restingWindowHeight: getRestingWindowHeight(),
     keyboardHeight: keyboard.height,
-    insetTop: insets.top,
-    insetBottom: insets.bottom,
+    insetTop,
+    insetBottom,
     cardHeight: 0,
   });
-  const band = overlayBand({
-    screenHeight: layout.screenHeight,
-    windowHeight: layout.windowHeight,
-    insetTop: insets.top,
-    insetBottom: insets.bottom,
-    keyboardHeight: layout.keyboardHeight,
+  const openBand = overlayBand({
+    screenHeight: locked ? locked.screenHeight : screenHeight,
+    windowHeight: locked ? locked.windowHeight : closesKeyboard ? layout.windowHeight : windowHeight,
+    insetTop: locked ? locked.insetTop : insetTop,
+    insetBottom: locked ? locked.insetBottom : insetBottom,
+    keyboardHeight: locked ? locked.keyboardHeight : closesKeyboard ? 0 : snapshot.keyboardHeight,
   });
-  const pinned = header != null || footer != null;
-  const measuredCard = pinned ? headerHeight + bodyHeight + footerHeight : contentHeight;
-  const opened = openedAt.current;
-  const frozenTop =
-    opened == null
-      ? 0
-      : keepKeyboardPopupTop({
-          openScreenHeight: opened.screenHeight,
-          openWindowHeight: opened.windowHeight,
-          openKeyboardHeight: opened.keyboardHeight,
-          openInsetTop: insets.top,
-          openInsetBottom: insets.bottom,
-          cardHeight: measuredCard,
-          windowHeight,
-          insetTop: insets.top,
-          insetBottom: insets.bottom,
-        });
-  const frameY = closesKeyboard ? 0 : frame.y;
-  const frameHeight = closesKeyboard ? layout.windowHeight : frame.height;
-  const paddingTop = closesKeyboard ? Math.max(0, band.top - frameY) : Math.max(0, frozenTop - frameY);
-  const paddingBottom = closesKeyboard ? Math.max(0, frameY + frameHeight - band.bottom) : 0;
-  const openBand =
-    opened == null
-      ? null
-      : overlayBand({
-          screenHeight: opened.screenHeight,
-          windowHeight: opened.windowHeight,
-          insetTop: insets.top,
-          insetBottom: insets.bottom,
-          keyboardHeight: opened.keyboardHeight,
-        });
-  const openRoom = openBand == null ? 0 : Math.max(0, openBand.bottom - openBand.top);
-  const liveRoom = Math.max(0, windowHeight - insets.bottom - OVERLAY_EDGE - frozenTop);
-  const available = closesKeyboard
-    ? Math.max(0, frameHeight - paddingTop - paddingBottom)
-    : Math.max(0, Math.min(openRoom, liveRoom));
+  // The room is the band from when the position was taken. A later keyboard
+  // height does not enlarge it. A shorter live window can only shrink it.
+  const openRoom = Math.max(0, openBand.bottom - openBand.top);
+  const liveBottom = windowHeight - (locked?.insetBottom ?? insetBottom) - OVERLAY_EDGE;
+  const liveRoom = Math.max(0, liveBottom - displayTop);
+  const available = Math.max(0, Math.min(openRoom, liveRoom));
   const sheetWidth = Math.min(SHEET_MAX_WIDTH, windowWidth - OVERLAY_EDGE * 2);
-  const sheetHeight = contentHeight > 0 ? Math.min(contentHeight, available) : undefined;
-  const bodyMax = Math.max(0, available - headerHeight - footerHeight);
-  const bodyShown = bodyHeight > 0 ? Math.min(bodyHeight, bodyMax) : undefined;
-  const pinnedHeight =
-    headerHeight + footerHeight > 0 && bodyShown !== undefined
-      ? headerHeight + bodyShown + footerHeight
-      : undefined;
+  const visibleCard = locked?.cardHeight ?? 0;
+  const sheetHeight = locked ? Math.min(visibleCard, available) : undefined;
+  const bodyMax = Math.max(0, available - pieces.current.header - pieces.current.footer);
+  const targetWindow = locked?.windowHeight ?? layout.windowHeight;
+
+  useEffect(() => {
+    if (locked && !revealed) setRevealed(true);
+  }, [locked, revealed]);
 
   return (
-    <View
+    <Animated.View
       ref={scrimRef}
       collapsable={false}
-      onLayout={measure}
-      style={[styles.scrim, { zIndex, elevation: zIndex }]}
-      pointerEvents="box-none"
+      onLayout={() => {
+        if (!frameKnown) setFrameKnown(true);
+        measureFrame();
+      }}
+      pointerEvents={revealed ? 'box-none' : 'none'}
+      style={[styles.scrim, { zIndex, elevation: zIndex, opacity }]}
     >
       <Pressable style={StyleSheet.absoluteFill} onPress={onBackdropPress} />
       <View
         pointerEvents="box-none"
         style={[
           styles.center,
+          { justifyContent: 'flex-start' },
           closesKeyboard
-            ? { position: 'absolute', top: 0, left: 0, right: 0, height: layout.windowHeight }
-            : { justifyContent: 'flex-start' },
-          { paddingTop, paddingBottom },
+            ? { position: 'absolute', top: 0, left: 0, right: 0, height: targetWindow }
+            : null,
+          { paddingTop },
         ]}
       >
         {pinned ? (
           <View
             style={[
               styles.sheet,
-              { width: sheetWidth, maxHeight: available },
-              pinnedHeight !== undefined ? { height: pinnedHeight } : null,
+              { width: sheetWidth },
+              locked ? { height: sheetHeight, maxHeight: available } : null,
             ]}
           >
             {header ? (
               <View
                 style={styles.header}
-                onLayout={event => {
-                  const next = Math.ceil(event.nativeEvent.layout.height);
-                  setHeaderHeight(current => (current === next ? current : next));
-                }}
+                onLayout={event => reportPiece('header', event.nativeEvent.layout.height)}
               >
                 {header}
               </View>
             ) : null}
             <ScrollView
               style={{
-                maxHeight: bodyMax,
+                maxHeight: locked ? bodyMax : undefined,
                 width: '100%',
                 flexGrow: 0,
-                ...(bodyShown !== undefined ? { height: bodyShown } : null),
               }}
               contentContainerStyle={[
                 styles.body,
@@ -208,21 +290,15 @@ export default function CenteredOverlay({
               keyboardShouldPersistTaps="handled"
               bounces={false}
               nestedScrollEnabled
-              showsVerticalScrollIndicator={bodyHeight > bodyMax}
-              onContentSizeChange={(_, height) => {
-                const next = Math.ceil(height);
-                setBodyHeight(current => (current === next ? current : next));
-              }}
+              showsVerticalScrollIndicator={locked ? pieces.current.body > bodyMax : false}
+              onContentSizeChange={(_, height) => reportPiece('body', height)}
             >
               {children}
             </ScrollView>
             {footer ? (
               <View
                 style={styles.footer}
-                onLayout={event => {
-                  const next = Math.ceil(event.nativeEvent.layout.height);
-                  setFooterHeight(current => (current === next ? current : next));
-                }}
+                onLayout={event => reportPiece('footer', event.nativeEvent.layout.height)}
               >
                 {footer}
               </View>
@@ -232,25 +308,22 @@ export default function CenteredOverlay({
           <ScrollView
             style={[
               styles.sheet,
-              { width: sheetWidth, maxHeight: available },
-              sheetHeight !== undefined ? { height: sheetHeight } : null,
+              { width: sheetWidth },
+              locked ? { height: sheetHeight, maxHeight: available } : null,
             ]}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             bounces={false}
-            showsVerticalScrollIndicator={contentHeight > available}
+            showsVerticalScrollIndicator={locked ? cardHeight > available : false}
             nestedScrollEnabled
-            onContentSizeChange={(_, height) => {
-              const next = Math.ceil(height);
-              setContentHeight(current => (current === next ? current : next));
-            }}
+            onContentSizeChange={(_, height) => reportPiece('content', height)}
           >
             {children}
           </ScrollView>
         )}
       </View>
       {inModal ? <ConfirmationBannerSlot /> : null}
-    </View>
+    </Animated.View>
   );
 }
 

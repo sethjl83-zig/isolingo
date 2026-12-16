@@ -789,7 +789,7 @@ export default function DashboardScreen() {
       <Modal
         visible={langModalVisible}
         transparent
-        animationType="fade"
+        animationType="none"
         onRequestClose={() => setLangModalVisible(false)}
       >
         <View style={styles.modalFrame}>

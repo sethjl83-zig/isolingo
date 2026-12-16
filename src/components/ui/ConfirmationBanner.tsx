@@ -8,7 +8,7 @@ import {
   AccessibilityInfo,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
@@ -170,15 +170,35 @@ function Banner({
   const { width } = useWindowDimensions();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
+  const seededTop = initialWindowMetrics?.insets.top;
+  const topInset = useRef<number | null>(seededTop ?? null);
+  const [held, setHeld] = useState(topInset.current == null && insets.top === 0 && insets.bottom === 0);
+  useEffect(() => {
+    if (!held) return;
+    if (insets.top > 0 || insets.bottom > 0) {
+      topInset.current = insets.top;
+      setHeld(false);
+      return;
+    }
+    const id = requestAnimationFrame(() => {
+      if (topInset.current == null) topInset.current = insets.top;
+      setHeld(false);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [held, insets.top, insets.bottom]);
+  if (topInset.current == null && (insets.top > 0 || insets.bottom > 0)) {
+    topInset.current = insets.top;
+  }
   if (!item) return null;
 
   const success = item.tone === 'success';
+  const placed = !held && topInset.current != null;
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.host, { paddingTop: insets.top + TOP_GAP }]}
+      style={[styles.host, { paddingTop: (topInset.current ?? 0) + TOP_GAP }]}
     >
-      <Animated.View style={{ opacity, maxWidth: width - 32 }}>
+      <Animated.View style={{ opacity: placed ? opacity : 0, maxWidth: width - 32 }}>
         <Pressable
           onPress={onDismiss}
           accessibilityRole="button"

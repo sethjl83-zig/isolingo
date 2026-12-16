@@ -1,5 +1,17 @@
 import assert from 'node:assert/strict'
-import { keepKeyboardPopupTop, keyboardOverlapInWindow, overlayBand, overlayCardTop, overlayCardTopForPopup } from './overlayPlacement.ts'
+import {
+  beginPopup,
+  keepKeyboardPopupTop,
+  keyboardOverlapInWindow,
+  overlayBand,
+  overlayCardTop,
+  overlayCardTopForPopup,
+  stepPopup,
+  type PopupSnapshot,
+} from './overlayPlacement.ts'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const CARD = 300
 
@@ -187,3 +199,158 @@ const freezeRows = [
   { case: 'Android window shrinks', top: Math.round(androidShrunk * 10) / 10 },
 ]
 console.table(freezeRows)
+
+function snap(patch: Partial<PopupSnapshot>): PopupSnapshot {
+  return {
+    closesKeyboard: false,
+    screenHeight: 852,
+    windowHeight: 852,
+    restingWindowHeight: 852,
+    keyboardHeight: 0,
+    keyboardKnown: false,
+    insetTop: 59,
+    insetBottom: 34,
+    insetsKnown: false,
+    cardHeight: 280,
+    cardKnown: false,
+    frameY: 0,
+    frameKnown: false,
+    windowSettled: false,
+    ...patch,
+  }
+}
+
+const measured = {
+  cardHeight: 280,
+  cardKnown: true,
+  frameKnown: true,
+  windowSettled: true,
+}
+
+let popup = beginPopup(snap(measured))
+assert.equal(popup.locked, false, 'first frame with no keyboard event and no inset stays hidden')
+
+popup = stepPopup(popup, { type: 'insets', top: 59, bottom: 34 })
+assert.equal(popup.locked, false, 'an inset alone does not show a keep-open sheet')
+
+popup = stepPopup(popup, { type: 'keyboard', height: 291 })
+assert.equal(popup.locked, true, 'the late keyboard event shows the sheet')
+const openTop = popup.top
+assert.equal(openTop, 170, 'keep-open top above a 291 keyboard')
+
+popup = stepPopup(popup, { type: 'keyboard', height: 0 })
+assert.equal(popup.top, openTop, 'keyboard down after open does not move')
+popup = stepPopup(popup, { type: 'keyboard', height: 291 })
+assert.equal(popup.top, openTop, 'keyboard up again does not move')
+popup = stepPopup(popup, { type: 'insets', top: 70, bottom: 40 })
+assert.equal(popup.top, openTop, 'a late inset after open does not move')
+popup = stepPopup(popup, { type: 'card', height: 310, settled: true })
+assert.equal(popup.top, openTop, 'a later card measurement does not move')
+assert.equal(popup.cardHeight, 280, 'the locked height stays')
+
+const shrunkPopup = stepPopup(popup, { type: 'window', height: 480, settled: true })
+assert.equal(shrunkPopup.top, 150, 'a shorter window clamps')
+const recenteredShort = overlayCardTop({
+  screenHeight: 852,
+  windowHeight: 480,
+  insetTop: 59,
+  insetBottom: 34,
+  keyboardHeight: 0,
+  cardHeight: 280,
+})
+assert.notEqual(shrunkPopup.top, recenteredShort, 'the clamp is not a new center')
+const grownPopup = stepPopup(shrunkPopup, { type: 'window', height: 852, settled: true })
+assert.equal(grownPopup.top, openTop, 'the window growing back restores the open top')
+
+let waitingCard = beginPopup(snap({
+  ...measured,
+  cardKnown: false,
+  keyboardKnown: true,
+  keyboardHeight: 291,
+  insetsKnown: true,
+}))
+assert.equal(waitingCard.locked, false, 'an unsettled card stays hidden')
+waitingCard = stepPopup(waitingCard, { type: 'card', height: 280, settled: true })
+assert.equal(waitingCard.locked, true)
+assert.equal(waitingCard.top, openTop)
+
+let fullScreen = beginPopup(snap({
+  ...measured,
+  closesKeyboard: true,
+  keyboardKnown: false,
+  insetsKnown: true,
+}))
+assert.equal(fullScreen.locked, true, 'a full window does not wait for a keyboard event')
+const fullTop = fullScreen.top
+fullScreen = stepPopup(fullScreen, { type: 'keyboard', height: 336 })
+assert.equal(fullScreen.top, fullTop, 'a keyboard event does not move a close-keyboard sheet')
+
+let androidShort = beginPopup(snap({
+  ...measured,
+  closesKeyboard: true,
+  screenHeight: 915,
+  windowHeight: 595,
+  restingWindowHeight: 0,
+  keyboardHeight: 0,
+  keyboardKnown: true,
+  insetTop: 48,
+  insetBottom: 24,
+  insetsKnown: true,
+  cardHeight: 300,
+  windowSettled: false,
+}))
+assert.equal(androidShort.locked, false, 'a short Android window still changing stays hidden')
+androidShort = stepPopup(androidShort, {
+  type: 'window',
+  height: 915,
+  restingWindowHeight: 915,
+  settled: true,
+})
+assert.equal(androidShort.locked, true, 'the full Android window shows the sheet')
+const androidFullTop = overlayCardTop({
+  screenHeight: 915,
+  windowHeight: 915,
+  insetTop: 48,
+  insetBottom: 24,
+  keyboardHeight: 0,
+  cardHeight: 300,
+})
+assert.equal(androidShort.top, androidFullTop, 'the shown top is the full-screen center')
+
+let androidKeyboardUp = beginPopup(snap({
+  ...measured,
+  closesKeyboard: true,
+  screenHeight: 915,
+  windowHeight: 595,
+  restingWindowHeight: 915,
+  keyboardHeight: 320,
+  keyboardKnown: true,
+  insetTop: 48,
+  insetBottom: 24,
+  insetsKnown: true,
+  cardHeight: 300,
+  windowSettled: false,
+}))
+assert.equal(androidKeyboardUp.locked, true, 'keyboard still up already has the full-screen target')
+assert.equal(androidKeyboardUp.top, androidFullTop)
+
+const revealRows = [
+  { case: 'no keyboard event yet', locked: false, top: 0 },
+  { case: 'late keyboard 291', locked: true, top: openTop },
+  { case: 'keyboard then 0', locked: true, top: openTop },
+  { case: 'late inset after open', locked: true, top: openTop },
+  { case: 'window 480 clamp', locked: true, top: shrunkPopup.top },
+  { case: 'window back to 852', locked: true, top: grownPopup.top },
+  { case: 'close-keyboard, no keyboard event', locked: true, top: fullTop },
+  { case: 'Android short, not settled', locked: false, top: 0 },
+  { case: 'Android window grew', locked: true, top: androidFullTop },
+]
+console.table(revealRows)
+
+const overlaySource = fs.readFileSync(
+  path.join(path.dirname(fileURLToPath(import.meta.url)), 'CenteredOverlay.tsx'),
+  'utf8',
+)
+assert.equal(overlaySource.includes('useNativeDriver: true'), true)
+assert.equal(overlaySource.includes('POPUP_FADE_MS'), true)
+assert.equal(overlaySource.includes("new Animated.Value(0)"), true)

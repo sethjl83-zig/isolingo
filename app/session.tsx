@@ -94,7 +94,7 @@ function DeckNoticeDialog({
     <Modal
       visible
       transparent
-      animationType="fade"
+      animationType="none"
       onRequestClose={blocking ? () => {} : onKeep}
     >
       <View style={styles.modalFrame}>
