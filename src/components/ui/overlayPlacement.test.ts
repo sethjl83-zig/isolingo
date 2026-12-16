@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { keyboardOverlapInWindow, overlayBand, overlayCardTop, overlayCardTopForPopup } from './overlayPlacement.ts'
+import { keepKeyboardPopupTop, keyboardOverlapInWindow, overlayBand, overlayCardTop, overlayCardTopForPopup } from './overlayPlacement.ts'
 
 const CARD = 300
 
@@ -85,6 +85,7 @@ const popups: { name: string; closesKeyboard: boolean }[] = [
   { name: 'Frequency', closesKeyboard: false },
   { name: 'Vocab bank remove or save', closesKeyboard: false },
   { name: 'Add Missing Word validation', closesKeyboard: false },
+  { name: "Why 'el agua'", closesKeyboard: false },
 ]
 
 for (const popup of popups) {
@@ -123,3 +124,66 @@ for (const popup of popups) {
   }
 }
 console.log('popup keyboard placement ok')
+
+const openIos = {
+  openScreenHeight: 852,
+  openWindowHeight: 852,
+  openKeyboardHeight: 291,
+  openInsetTop: 59,
+  openInsetBottom: 34,
+  cardHeight: 280,
+  windowHeight: 852,
+  insetTop: 59,
+  insetBottom: 34,
+}
+const opened = keepKeyboardPopupTop(openIos)
+const keyboardDown = keepKeyboardPopupTop({ ...openIos, windowHeight: 852 })
+const keyboardBack = keepKeyboardPopupTop({ ...openIos, windowHeight: 852 })
+assert.equal(keyboardDown, opened, 'iOS keyboard collapse keeps the open top')
+assert.equal(keyboardBack, opened, 'iOS keyboard return keeps the open top')
+const recentered = overlayCardTop({
+  screenHeight: 852,
+  windowHeight: 852,
+  insetTop: 59,
+  insetBottom: 34,
+  keyboardHeight: 0,
+  cardHeight: 280,
+})
+assert.notEqual(opened, recentered, 'frozen top is not the keyboard-down center')
+
+const openAndroid = {
+  openScreenHeight: 915,
+  openWindowHeight: 595,
+  openKeyboardHeight: 320,
+  openInsetTop: 48,
+  openInsetBottom: 24,
+  cardHeight: 300,
+  windowHeight: 595,
+  insetTop: 48,
+  insetBottom: 24,
+}
+const androidOpened = keepKeyboardPopupTop(openAndroid)
+const androidGrown = keepKeyboardPopupTop({ ...openAndroid, windowHeight: 915 })
+assert.equal(androidGrown, androidOpened, 'Android window growth keeps the open top')
+const androidShrunk = keepKeyboardPopupTop({ ...openAndroid, windowHeight: 480 })
+const shrunkRecenter = overlayCardTop({
+  screenHeight: 915,
+  windowHeight: 480,
+  insetTop: 48,
+  insetBottom: 24,
+  keyboardHeight: 0,
+  cardHeight: 300,
+})
+assert.ok(androidShrunk < androidOpened, 'a shorter window moves the card up')
+assert.notEqual(androidShrunk, shrunkRecenter, 'the clamp is not a new center')
+assert.ok(androidShrunk + 300 <= 480 - 24 - 16, 'the clamped card stays inside the window')
+
+const freezeRows = [
+  { case: 'open, keyboard 291', top: opened },
+  { case: 'keyboard height 0', top: keyboardDown },
+  { case: 'keyboard height 291 again', top: keyboardBack },
+  { case: 'Android open', top: androidOpened },
+  { case: 'Android window grows', top: androidGrown },
+  { case: 'Android window shrinks', top: Math.round(androidShrunk * 10) / 10 },
+]
+console.table(freezeRows)

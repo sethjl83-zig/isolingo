@@ -93,6 +93,45 @@ export function overlayFrameForPopup(input: PopupPlacementInput): {
   return { screenHeight: full, windowHeight: full, keyboardHeight: 0 }
 }
 
+export type FrozenPopupInput = {
+  openScreenHeight: number
+  openWindowHeight: number
+  openKeyboardHeight: number
+  openInsetTop: number
+  openInsetBottom: number
+  cardHeight: number
+  /** Live window. Used only to keep a frozen card on screen. */
+  windowHeight: number
+  insetTop: number
+  insetBottom: number
+}
+
+/**
+ * Top of a popup that leaves the keyboard open.
+ * The center is taken from the keyboard height and window at open.
+ * A later keyboard height is not an input. If the live window is shorter,
+ * the top moves up only far enough for the card to stay inside it.
+ */
+export function keepKeyboardPopupTop(input: FrozenPopupInput): number {
+  const open = {
+    screenHeight: input.openScreenHeight,
+    windowHeight: input.openWindowHeight,
+    insetTop: input.openInsetTop,
+    insetBottom: input.openInsetBottom,
+    keyboardHeight: input.openKeyboardHeight,
+  }
+  const openBand = overlayBand(open)
+  const openRoom = Math.max(0, openBand.bottom - openBand.top)
+  const placedHeight = Math.min(Math.max(0, input.cardHeight), openRoom)
+  const placed = overlayCardTop({ ...open, cardHeight: placedHeight })
+  const minTop = input.insetTop + OVERLAY_EDGE
+  const maxBottom = input.windowHeight - input.insetBottom - OVERLAY_EDGE
+  const room = Math.max(0, maxBottom - minTop)
+  const visible = Math.min(placedHeight, room)
+  const maxTop = minTop + Math.max(0, room - visible)
+  return Math.min(Math.max(placed, minTop), maxTop)
+}
+
 /** Card top for this frame. Closing the keyboard matches the keyboard-down top. */
 export function overlayCardTopForPopup(input: PopupPlacementInput): number {
   const frame = overlayFrameForPopup(input)

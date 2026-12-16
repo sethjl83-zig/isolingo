@@ -6,8 +6,21 @@ import { getFrenchSpanishGenderHints, normalizeInput, shouldShowTypoHint } from 
 export const SPANISH_STRESSED_A_NOTE = 'Special case: see more.';
 export const SPANISH_STRESSED_A_LINK = 'see more';
 
-const EXAMPLES =
-  "It is still feminine: el agua fría, not el agua frío. The plural is regular: las aguas. Nouns that do not start with a stressed 'a' work as usual: la abeja.";
+const NBSP = '\u00A0'
+
+/** Keeps a short ending on one line so the last word is not left alone. */
+function glue(phrase: string): string {
+  return phrase.replace(/ /g, NBSP)
+}
+
+const EXAMPLES = [
+  'It is still feminine: el agua fría, ',
+  glue('not el agua frío.'),
+  ' The plural is regular: ',
+  glue('las aguas.'),
+  " Nouns that do not start with a stressed 'a' work as usual: ",
+  glue('la abeja.'),
+].join('')
 
 function capitalLemma(lemma: string): string {
   const trimmed = lemma.trim().normalize('NFC');
@@ -30,9 +43,9 @@ export function spanishStressedABody(lemma: string): string {
   const noun = lemma.trim().normalize('NFC');
   const name = capitalLemma(noun);
   return [
-    `${name} is a feminine noun. When a feminine noun starts with a stressed 'a' sound, Spanish uses 'el' (or 'un') in the singular so two 'a' sounds do not run together. Same reason we say 'an apple' and not 'a apple'.`,
+    `${name} is a feminine noun. When a feminine noun starts with a stressed 'a' sound, Spanish uses 'el' (or 'un') in the singular so two 'a' sounds do not run together. Same reason we say 'an apple' ${glue("and not 'a apple'.")}`,
     EXAMPLES,
-    `For the indefinite, both 'un ${noun}' and 'una ${noun}' are accepted.`,
+    `For the indefinite, both ${glue(`'un ${noun}'`)} and ${glue(`'una ${noun}'`)} ${glue('are accepted.')}`,
   ].join('\n\n');
 }
 

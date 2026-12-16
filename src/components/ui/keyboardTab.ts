@@ -10,6 +10,10 @@ export type KeyboardTabInput = {
   restoreEnabled: boolean
   keyboardVisible: boolean
   popupOpen: boolean
+  /**
+   * Ignored for the up chevron. A stack appear event can land long after the
+   * screen is already on screen, so this flag must not keep the tab hidden.
+   */
   transitioning: boolean
   /** The screen is the focused one in the stack. */
   screenFocused: boolean
@@ -19,9 +23,7 @@ export type KeyboardTabInput = {
 export function keyboardTabKind(input: KeyboardTabInput): KeyboardTabKind {
   if (input.keyboardVisible) return 'collapse'
   if (!input.restoreEnabled) return 'hidden'
-  if (!input.screenFocused || input.transitioning || input.popupOpen || !input.hasVisibleField) {
-    return 'hidden'
-  }
+  if (!input.screenFocused || input.popupOpen || !input.hasVisibleField) return 'hidden'
   return 'raise'
 }
 

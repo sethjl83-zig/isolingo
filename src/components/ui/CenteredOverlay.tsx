@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmationBannerSlot } from './ConfirmationBanner';
 import { getKeyboardInset, getRestingWindowHeight, noteRestingWindowHeight, subscribeKeyboardInset, syncKeyboardInset } from './keyboardInsets';
-import { OVERLAY_EDGE, overlayBand, overlayFrameForPopup } from './overlayPlacement';
+import { OVERLAY_EDGE, keepKeyboardPopupTop, overlayBand, overlayFrameForPopup } from './overlayPlacement';
 
 const SHEET_MAX_WIDTH = 340;
 
@@ -31,15 +31,17 @@ type Props = {
   header?: React.ReactNode;
   /** Stays below the scrolling body. The Got it button uses this. */
   footer?: React.ReactNode;
+  /** Body inset for one sheet. Other sheets keep the shared 20. */
+  bodyPaddingHorizontal?: number;
 };
 
 /**
  * Shared frame for every sheet and dialog. The card is centered in the safe
- * area. A sheet that leaves the keyboard open centers above it. On iOS that
- * shortens the area. Android resize already shortens the window, and the
- * keyboard is subtracted only for the part that still covers it. A sheet that
- * closes the keyboard ignores that height and centers on the full screen from
- * the first frame. A plain view, never a Modal.
+ * area. A sheet that leaves the keyboard open centers above it once, from the
+ * keyboard height when it opens, and keeps that top if the keyboard then
+ * closes. If the window itself changes size, the card shifts only enough to
+ * stay on screen. A sheet that closes the keyboard ignores the keyboard height
+ * and centers on the full screen from the first frame. A plain view, never a Modal.
  */
 export default function CenteredOverlay({
   children,
@@ -49,6 +51,7 @@ export default function CenteredOverlay({
   closesKeyboard = false,
   header,
   footer,
+  bodyPaddingHorizontal,
 }: Props) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -59,6 +62,17 @@ export default function CenteredOverlay({
   const [footerHeight, setFooterHeight] = useState(0);
   const [bodyHeight, setBodyHeight] = useState(0);
   const keyboard = useSyncExternalStore(subscribeKeyboardInset, getKeyboardInset, getKeyboardInset);
+  const screenHeight = Dimensions.get('screen').height;
+  // Captured on the first render. Later keyboard events must not move the card.
+  const openedAt = useRef(
+    closesKeyboard
+      ? null
+      : {
+          screenHeight,
+          windowHeight,
+          keyboardHeight: keyboard.height,
+        },
+  );
 
   useEffect(() => {
     syncKeyboardInset();
@@ -79,7 +93,7 @@ export default function CenteredOverlay({
   // bar, so only the part of the band that falls inside the scrim is padding.
   // A popup that closes the keyboard ignores that height and uses the full
   // window, including when Android has not grown the window back yet.
-  const screenHeight = Dimensions.get('screen').height;
+  // A popup that leaves the keyboard open keeps the top from when it opened.
   const layout = overlayFrameForPopup({
     closesKeyboard,
     screenHeight,
@@ -97,14 +111,44 @@ export default function CenteredOverlay({
     insetBottom: insets.bottom,
     keyboardHeight: layout.keyboardHeight,
   });
+  const pinned = header != null || footer != null;
+  const measuredCard = pinned ? headerHeight + bodyHeight + footerHeight : contentHeight;
+  const opened = openedAt.current;
+  const frozenTop =
+    opened == null
+      ? 0
+      : keepKeyboardPopupTop({
+          openScreenHeight: opened.screenHeight,
+          openWindowHeight: opened.windowHeight,
+          openKeyboardHeight: opened.keyboardHeight,
+          openInsetTop: insets.top,
+          openInsetBottom: insets.bottom,
+          cardHeight: measuredCard,
+          windowHeight,
+          insetTop: insets.top,
+          insetBottom: insets.bottom,
+        });
   const frameY = closesKeyboard ? 0 : frame.y;
   const frameHeight = closesKeyboard ? layout.windowHeight : frame.height;
-  const paddingTop = Math.max(0, band.top - frameY);
-  const paddingBottom = Math.max(0, frameY + frameHeight - band.bottom);
-  const available = Math.max(0, frameHeight - paddingTop - paddingBottom);
+  const paddingTop = closesKeyboard ? Math.max(0, band.top - frameY) : Math.max(0, frozenTop - frameY);
+  const paddingBottom = closesKeyboard ? Math.max(0, frameY + frameHeight - band.bottom) : 0;
+  const openBand =
+    opened == null
+      ? null
+      : overlayBand({
+          screenHeight: opened.screenHeight,
+          windowHeight: opened.windowHeight,
+          insetTop: insets.top,
+          insetBottom: insets.bottom,
+          keyboardHeight: opened.keyboardHeight,
+        });
+  const openRoom = openBand == null ? 0 : Math.max(0, openBand.bottom - openBand.top);
+  const liveRoom = Math.max(0, windowHeight - insets.bottom - OVERLAY_EDGE - frozenTop);
+  const available = closesKeyboard
+    ? Math.max(0, frameHeight - paddingTop - paddingBottom)
+    : Math.max(0, Math.min(openRoom, liveRoom));
   const sheetWidth = Math.min(SHEET_MAX_WIDTH, windowWidth - OVERLAY_EDGE * 2);
   const sheetHeight = contentHeight > 0 ? Math.min(contentHeight, available) : undefined;
-  const pinned = header != null || footer != null;
   const bodyMax = Math.max(0, available - headerHeight - footerHeight);
   const bodyShown = bodyHeight > 0 ? Math.min(bodyHeight, bodyMax) : undefined;
   const pinnedHeight =
@@ -127,7 +171,7 @@ export default function CenteredOverlay({
           styles.center,
           closesKeyboard
             ? { position: 'absolute', top: 0, left: 0, right: 0, height: layout.windowHeight }
-            : null,
+            : { justifyContent: 'flex-start' },
           { paddingTop, paddingBottom },
         ]}
       >
@@ -157,7 +201,10 @@ export default function CenteredOverlay({
                 flexGrow: 0,
                 ...(bodyShown !== undefined ? { height: bodyShown } : null),
               }}
-              contentContainerStyle={styles.body}
+              contentContainerStyle={[
+                styles.body,
+                bodyPaddingHorizontal != null ? { paddingHorizontal: bodyPaddingHorizontal } : null,
+              ]}
               keyboardShouldPersistTaps="handled"
               bounces={false}
               nestedScrollEnabled

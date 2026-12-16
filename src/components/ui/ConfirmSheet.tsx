@@ -25,9 +25,20 @@ export type ConfirmSheetRequest = {
 
 type Props = ConfirmSheetRequest & {
   onDismiss: () => void;
+  /** Body text only. The title stays centered. Other sheets stay centered. */
+  messageAlign?: 'center' | 'left';
+  /** Body inset only. The title and buttons keep the shared padding. */
+  bodyPaddingHorizontal?: number;
 };
 
-export default function ConfirmSheet({ title, message, buttons, onDismiss }: Props) {
+export default function ConfirmSheet({
+  title,
+  message,
+  buttons,
+  onDismiss,
+  messageAlign = 'center',
+  bodyPaddingHorizontal,
+}: Props) {
   const scheme = useColorScheme() ?? 'light';
   const destructiveColor = Colors[scheme].destructive;
 
@@ -47,6 +58,7 @@ export default function ConfirmSheet({ title, message, buttons, onDismiss }: Pro
   return (
     <CenteredOverlay
       onBackdropPress={onDismiss}
+      bodyPaddingHorizontal={bodyPaddingHorizontal}
       header={<Text style={styles.title}>{title}</Text>}
       footer={
         <View style={styles.actions}>
@@ -74,7 +86,9 @@ export default function ConfirmSheet({ title, message, buttons, onDismiss }: Pro
         </View>
       }
     >
-      {message ? <Text style={styles.message}>{message}</Text> : null}
+      {message ? (
+        <Text style={[styles.message, messageAlign === 'left' ? styles.messageLeft : null]}>{message}</Text>
+      ) : null}
     </CenteredOverlay>
   );
 }
@@ -95,6 +109,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     alignSelf: 'stretch',
     color: 'rgba(0,0,0,0.6)',
+  },
+  messageLeft: {
+    textAlign: 'left',
   },
   actions: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },
   filled: {

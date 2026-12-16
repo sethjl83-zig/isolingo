@@ -80,6 +80,7 @@ assert.equal(
 assert.equal(SPANISH_STRESSED_A_NOTE, 'Special case: see more.');
 
 const popupLemmas = ['agua', 'águila', 'ala', 'aula', 'hambre'] as const;
+const plain = (text: string) => text.replaceAll('\u00A0', ' ');
 const examples =
   "It is still feminine: el agua fría, not el agua frío. The plural is regular: las aguas. Nouns that do not start with a stressed 'a' work as usual: la abeja.";
 for (const lemma of popupLemmas) {
@@ -90,10 +91,55 @@ for (const lemma of popupLemmas) {
   assert.equal(title, `Why 'el ${lemma}'?`);
   assert.equal(parts.length, 3, lemma);
   assert.equal(parts[0].startsWith(`${name} is a feminine noun.`), true, lemma);
-  assert.equal(parts[0].includes("Same reason we say 'an apple' and not 'a apple'."), true, lemma);
-  assert.equal(parts[1], examples, lemma);
-  assert.equal(parts[2], `For the indefinite, both 'un ${lemma}' and 'una ${lemma}' are accepted.`, lemma);
+  assert.equal(plain(parts[0]).includes("Same reason we say 'an apple' and not 'a apple'."), true, lemma);
+  assert.equal(parts[0].includes("and\u00A0not\u00A0'a\u00A0apple'."), true, lemma);
+  assert.equal(plain(parts[1]), examples, lemma);
+  assert.equal(parts[1].includes('not\u00A0el\u00A0agua\u00A0frío.'), true, lemma);
+  assert.equal(parts[1].includes('las\u00A0aguas.'), true, lemma);
+  assert.equal(parts[1].includes('la\u00A0abeja.'), true, lemma);
+  assert.equal(plain(parts[2]), `For the indefinite, both 'un ${lemma}' and 'una ${lemma}' are accepted.`, lemma);
+  assert.equal(parts[2].includes(`'un\u00A0${lemma}'`), true, lemma);
+  assert.equal(parts[2].includes(`'una\u00A0${lemma}'`), true, lemma);
+  assert.equal(parts[2].includes('are\u00A0accepted.'), true, lemma);
   assert.equal(body.includes('\n\n'), true);
+}
+
+function wrapLines(paragraph: string, widthPx: number, charPx: number): string[] {
+  const words = paragraph.split(' ');
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && next.length * charPx > widthPx) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+const CHAR_PX = 7.4;
+const BODY_PAD = 12;
+for (const screen of [
+  { name: 'iPhone 16', width: 393 },
+  { name: 'iPhone SE', width: 375 },
+]) {
+  const sheet = Math.min(340, screen.width - 32);
+  const inner = sheet - BODY_PAD * 2;
+  const parts = spanishStressedABody('agua').split('\n\n');
+  console.log(`${screen.name} sheet ${sheet} inner ${inner}`);
+  parts.forEach((paragraph, index) => {
+    const lines = wrapLines(paragraph, inner, CHAR_PX);
+    lines.forEach((line, lineIndex) => {
+      const shown = line.replaceAll('\u00A0', ' ');
+      console.log(`  p${index + 1}.${lineIndex + 1} ${shown}`);
+    });
+    const last = lines[lines.length - 1].replaceAll('\u00A0', ' ');
+    assert.equal(last.split(' ').length > 1 || lines.length === 1, true, `${screen.name} paragraph ${index + 1} orphan`);
+  });
 }
 
 type Row = {

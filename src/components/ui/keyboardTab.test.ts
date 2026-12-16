@@ -98,11 +98,19 @@ const rows: Row[] = [
     chosen: 'english',
   },
   {
-    case: 'screen transitioning, keyboard down',
+    case: 'first open, keyboard store initial, no transition end, field not measured',
+    patch: { keyboardVisible: false, transitioning: true, screenFocused: true, popupOpen: false, hasVisibleField: true },
+    lastFocusedId: null,
+    fieldList: fields,
+    tab: 'raise',
+    chosen: 'lemma',
+  },
+  {
+    case: 'transition flag still set, keyboard down',
     patch: { transitioning: true },
     lastFocusedId: null,
     fieldList: fields,
-    tab: 'hidden',
+    tab: 'raise',
     chosen: 'lemma',
   },
   {
@@ -240,20 +248,29 @@ gate = reduceScreenTransition({ transitioning: false, sawMotion: true }, 'start'
 gate = reduceScreenTransition(gate, 'end', true)
 assert.equal(gate.transitioning, true, 'leaving keeps the tab hidden')
 
-const hookSource = fs.readFileSync(
-  path.join(path.dirname(fileURLToPath(import.meta.url)), 'useKeyboardTab.ts'),
-  'utf8',
-)
+const here = path.dirname(fileURLToPath(import.meta.url))
+const hookSource = fs.readFileSync(path.join(here, 'useKeyboardTab.ts'), 'utf8')
 assert.equal(hookSource.includes('700'), false)
 assert.equal(hookSource.includes('setTimeout'), false)
+assert.equal(hookSource.includes('useScreenTransitioning'), false)
+assert.equal(hookSource.includes('InteractionManager'), false)
+assert.equal(hookSource.includes('onLayout'), false)
+const insetSource = fs.readFileSync(path.join(here, 'keyboardInsets.ts'), 'utf8')
+assert.equal(insetSource.includes('{ height: 0, visible: false, measured: false }'), true)
+
+const appDir = path.join(here, '..', '..', '..', 'app')
+for (const screen of ['build-your-own.tsx', 'add-word.tsx', 'vocab-bank.tsx']) {
+  const source = fs.readFileSync(path.join(appDir, screen), 'utf8')
+  assert.equal(source.includes('hasVisibleField: true'), true, screen)
+}
 
 const shownAfterOpen = keyboardTabKind({ ...settled, transitioning: false })
-const hiddenWhileMoving = keyboardTabKind({ ...settled, transitioning: true })
+const shownWhileFlagSet = keyboardTabKind({ ...settled, transitioning: true })
 const hiddenForPopup = keyboardTabKind({ ...settled, transitioning: false, popupOpen: true })
 const hiddenUnfocused = keyboardTabKind({ ...settled, transitioning: false, screenFocused: false })
 assert.equal(shownAfterOpen, 'raise')
-assert.equal(hiddenWhileMoving, 'hidden')
+assert.equal(shownWhileFlagSet, 'raise')
 assert.equal(hiddenForPopup, 'hidden')
 assert.equal(hiddenUnfocused, 'hidden')
 
-console.log('transition gate: mount hidden, next frame shown, slide stays hidden, end shows, leave hides')
+console.log('up chevron: first open shows, popup hides, unfocused hides, transition flag ignored')

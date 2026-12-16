@@ -736,6 +736,8 @@ export default function Card1006({
       <ConfirmSheet
         title={spanishStressedATitle(card.item.lemma)}
         message={spanishStressedABody(card.item.lemma)}
+        messageAlign="left"
+        bodyPaddingHorizontal={12}
         buttons={[{ label: 'Got it' }]}
         onDismiss={() => setStressedAOpen(false)}
       />
