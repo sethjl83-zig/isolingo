@@ -83,6 +83,14 @@ Tapping a study mode with exactly one default list continues that list's deck: D
 Tapping a study mode with no pools → Add List screen (with study_mode source flag)
 If no language is selected, My Vocabulary asks "No language selected" in a confirm sheet. A study mode shows the confirmation banner: "Select a language from the dropdown above first ↑"
 
+Start Screen
+
+Built, and not yet opened from the dashboard. General Vocabulary and Gender still launch study the way they do today. There is no competency toggle on this screen. The title is General Vocab or Gender, from the study type already selected. Back is one step, including Android's hardware back. The iOS swipe is the stack's normal back swipe.
+The list row is a placeholder: the book icon in the 44-point well, the name "List 1", and "20 words", with a chevron. Tapping it does nothing yet.
+The direction slider matches the session slider's look (Ge, Fr, or Sp with En, and Mixed). It changes only on this screen and does not save the direction.
+Deck size is the pills 10, 15, 20, and 25. A pill larger than the list is not shown. The largest shown pill starts selected. Ten or fewer words hides the pills and shows "Studying all N words." One word uses the singular.
+With no saved deck, one filled button says Start. With a saved deck, the filled button says Continue (N words) and an outline button below it says Start New. Neither button leaves this screen yet. On an iPhone 16 the layout fits without scrolling. Smaller phones and larger text scroll, and the buttons stay at the end of that scroll, above the home indicator.
+
 Settings Screen
 
 Header: "Settings"
