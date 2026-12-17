@@ -5,7 +5,7 @@
  * dashboard "My Vocabulary" button.
  */
 import React, { useEffect, useCallback, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, FlatList, Modal, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Image, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,10 +15,9 @@ import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
 import type { Pool } from '@/src/types/pool';
-import type { StudyType } from '@/src/types/state';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
-import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
+import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import { setAddListLaunchSource } from './add-list';
 import { TopicIcon } from '@/src/components/lists/TopicIcon';
 import { LIST_ICON_WELL, listRowTopicKey } from '@/src/components/lists/listTopicIcon';
@@ -28,48 +27,6 @@ const plusIcon = require('@/assets/images/lists/plus.png');
 const trashIcon = require('@/assets/images/lists/trash.png');
 const rowChevron = require('@/assets/images/lists/row-chevron.png');
 const emptyClipboard = require('@/assets/images/lists/empty-clipboard.png');
-const gearIcon = require('@/assets/images/study/gear.png');
-const dialogBook = require('@/assets/images/study/dialog-book.png');
-const dialogBookTeal = require('@/assets/images/study/dialog-book-teal.png');
-const dialogGender = require('@/assets/images/study/dialog-gender.png');
-const dialogBoth = require('@/assets/images/study/dialog-both.png');
-
-const ALREADY_DEFAULT_PREFIX = 'Already Default for:';
-
-const DEFAULT_OPTION_STYLE: Record<string, {
-  source: number;
-  width: number;
-  height: number;
-  well: string;
-  text: string;
-  fill: string;
-}> = {
-  'General Vocab': {
-    source: dialogBook,
-    width: 13.5,
-    height: 16,
-    well: '#5E51A4',
-    text: '#5E51A4',
-    fill: 'rgba(94,81,164,0.15)',
-  },
-  Gender: {
-    source: dialogGender,
-    width: 12.8,
-    height: 18,
-    well: '#5E51A4',
-    text: '#5E51A4',
-    fill: 'rgba(94,81,164,0.15)',
-  },
-  Both: {
-    source: dialogBoth,
-    width: 16.5,
-    height: 10,
-    well: '#38A19A',
-    text: '#38A19A',
-    fill: 'rgba(56,161,154,0.15)',
-  },
-};
-
 const HEADER_HEIGHT = 39;
 const SUBTITLE_GAP = 22;
 const SUBTITLE_HEIGHT = 17;
@@ -84,28 +41,20 @@ function hexAlpha(hex: string, alpha: number) {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-type DefaultDialogOption = { text: string; onPress: () => void };
-
-interface DefaultDialogState {
-  title: string;
-  message: string;
-  options: DefaultDialogOption[];
-}
-
 export default function MyListsScreen() {
   const router = useRouter();
   const {
     state,
     isReady,
     getLanguagePools,
-    getDefaultPools,
+    getLanguageDefault,
     deletePool,
-    setDefaultPool,
+    setLanguageDefault,
   } = useAppContext();
+  const showConfirmation = useConfirmation();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
   const insets = useSafeAreaInsets();
-  const [defaultDialog, setDefaultDialog] = useState<DefaultDialogState | null>(null);
   const [sheet, setSheet] = useState<ConfirmSheetRequest | null>(null);
 
   const language = state.languageSelected;
@@ -133,9 +82,7 @@ export default function MyListsScreen() {
     a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase()),
   );
 
-  // Pool IDs that are currently set as default for each study type
-  const defaultGeneralIds = getDefaultPools('general_vocab', language).map(p => p.id);
-  const defaultGenderIds  = getDefaultPools('gender', language).map(p => p.id);
+  const defaultList = getLanguageDefault(language);
 
   // ── Action handlers ────────────────────────────────────────────────────────
 
@@ -146,63 +93,13 @@ export default function MyListsScreen() {
   };
 
   const handleSetDefault = (pool: Pool) => {
-    const isDefaultGeneral = defaultGeneralIds.includes(pool.id);
-    const isDefaultGender  = defaultGenderIds.includes(pool.id);
+    setLanguageDefault(language, pool.id);
+    showConfirmation('Default set.');
+  };
 
-    // Build a clear status line so the user knows what's already set
-    const alreadyLabels: string[] = [];
-    if (isDefaultGeneral) alreadyLabels.push('General Vocab');
-    if (isDefaultGender)  alreadyLabels.push('Gender');
-
-    const title = alreadyLabels.length
-      ? `Already Default for: ${alreadyLabels.join(' & ')}`
-      : 'Set as Default';
-
-    const message = alreadyLabels.length === 0
-      ? `Which study mode should "${pool.name}" be the default list for?`
-      : isDefaultGeneral && isDefaultGender
-        ? `"${pool.name}" is already the default list for ${alreadyLabels.join(' & ')}.`
-        : `"${pool.name}" is already the default list for ${alreadyLabels.join(' & ')}. Set it as default for the remaining type(s) below:`;
-
-    const options: DefaultDialogOption[] = [];
-
-    // Show only the study types not yet assigned to this pool
-    if (!isDefaultGeneral) {
-      options.push({
-        text: 'General Vocab',
-        onPress: () => setDefaultPool('general_vocab' as StudyType, language, [pool.id]),
-      });
-    }
-    if (!isDefaultGender) {
-      options.push({
-        text: 'Gender',
-        onPress: () => setDefaultPool('gender' as StudyType, language, [pool.id]),
-      });
-    }
-    // "Both" only appears when neither is set yet
-    if (!isDefaultGeneral && !isDefaultGender) {
-      options.push({
-        text: 'Both',
-        onPress: () => {
-          setDefaultPool('general_vocab' as StudyType, language, [pool.id]);
-          setDefaultPool('gender' as StudyType, language, [pool.id]);
-        },
-      });
-    }
-    if (isDefaultGeneral) {
-      options.push({
-        text: 'Remove as Default (General Vocab)',
-        onPress: () => setDefaultPool('general_vocab' as StudyType, language, []),
-      });
-    }
-    if (isDefaultGender) {
-      options.push({
-        text: 'Remove as Default (Gender)',
-        onPress: () => setDefaultPool('gender' as StudyType, language, []),
-      });
-    }
-
-    setDefaultDialog({ title, message, options });
+  const handleRemoveDefault = () => {
+    setLanguageDefault(language, null);
+    showConfirmation('Default removed.');
   };
 
   const handleDelete = (pool: Pool) => {
@@ -223,8 +120,7 @@ export default function MyListsScreen() {
   // ── Pool row renderer ──────────────────────────────────────────────────────
 
   const renderPool = ({ item: pool }: { item: Pool }) => {
-    const isDefaultGeneral = defaultGeneralIds.includes(pool.id);
-    const isDefaultGender  = defaultGenderIds.includes(pool.id);
+    const isDefault = defaultList?.id === pool.id;
     return (
       <View style={styles.cardShadow}>
         <View style={[styles.poolCard, { borderColor: palette.listCardBorder }]}>
@@ -242,14 +138,9 @@ export default function MyListsScreen() {
                 {pool.words.length}{' '}
                 {pool.words.length === 1 ? 'word' : 'words'}
               </Text>
-              {(isDefaultGeneral || isDefaultGender) && (
+              {isDefault && (
                 <View style={styles.badgeRow}>
-                  {isDefaultGeneral && (
-                    <DefaultBadge label="General Vocab Default" fill="#E0DCF0" tint={palette.primary} />
-                  )}
-                  {isDefaultGender && (
-                    <DefaultBadge label="Gender Default" fill="#E0DCF0" tint={palette.primary} />
-                  )}
+                  <DefaultBadge label="Default" fill="#E0DCF0" tint={palette.primary} />
                 </View>
               )}
             </View>
@@ -259,11 +150,13 @@ export default function MyListsScreen() {
 
           <View style={styles.actionRow}>
             <TouchableOpacity
-              onPress={() => handleSetDefault(pool)}
+              onPress={() => (isDefault ? handleRemoveDefault() : handleSetDefault(pool))}
               activeOpacity={0.65}
               hitSlop={6}
             >
-              <Text style={[styles.setDefault, { color: palette.primary }]}>Set as Default</Text>
+              <Text style={[styles.setDefault, { color: palette.primary }]}>
+                {isDefault ? 'Remove Default' : 'Set as Default'}
+              </Text>
             </TouchableOpacity>
             <View style={styles.iconActions}>
               <TouchableOpacity
@@ -378,88 +271,6 @@ export default function MyListsScreen() {
         }
       />
 
-      <Modal
-        visible={defaultDialog !== null}
-        transparent
-        animationType="none"
-        onRequestClose={() => setDefaultDialog(null)}
-      >
-        <View style={styles.modalFrame}>
-        <CenteredOverlay inModal onBackdropPress={() => setDefaultDialog(null)}>
-          <View style={styles.dialogBody}>
-            {defaultDialog?.title.startsWith(ALREADY_DEFAULT_PREFIX) ? (
-              defaultDialog.title.slice(ALREADY_DEFAULT_PREFIX.length).trim() === 'Gender' ? (
-                <View style={styles.dialogBadge}>
-                  <Image
-                    source={dialogGender}
-                    style={styles.dialogGender}
-                    tintColor="#5E51A4"
-                    accessibilityIgnoresInvertColors
-                  />
-                </View>
-              ) : (
-                <View style={styles.dialogBadgeTeal}>
-                  <Image source={dialogBookTeal} style={styles.dialogBookTeal} accessibilityIgnoresInvertColors />
-                </View>
-              )
-            ) : (
-              <View style={styles.dialogBadge}>
-                <Image source={gearIcon} style={styles.dialogGear} accessibilityIgnoresInvertColors />
-              </View>
-            )}
-            <View style={styles.dialogCopy}>
-              {defaultDialog?.title.startsWith(ALREADY_DEFAULT_PREFIX) ? (
-                <Text style={styles.alreadyTitle}>
-                  {`${ALREADY_DEFAULT_PREFIX}\n`}
-                  <Text style={styles.alreadyAccent}>
-                    {defaultDialog.title.slice(ALREADY_DEFAULT_PREFIX.length).trim()}
-                  </Text>
-                </Text>
-              ) : (
-                <Text style={styles.dialogTitle}>{defaultDialog?.title}</Text>
-              )}
-              <Text style={styles.dialogMessage}>{defaultDialog?.message}</Text>
-            </View>
-            <View style={styles.dialogActions}>
-              {defaultDialog?.options.map(option => {
-                const look = DEFAULT_OPTION_STYLE[option.text];
-                return (
-                  <TouchableOpacity
-                    key={option.text}
-                    style={[styles.dialogOption, { backgroundColor: look?.fill ?? 'rgba(94,81,164,0.15)' }]}
-                    onPress={() => {
-                      option.onPress();
-                      setDefaultDialog(null);
-                    }}
-                    activeOpacity={0.75}
-                  >
-                    {look ? (
-                      <View style={[styles.dialogOptionWell, { backgroundColor: look.well }]}>
-                        <Image
-                          source={look.source}
-                          style={{ width: look.width, height: look.height }}
-                          accessibilityIgnoresInvertColors
-                        />
-                      </View>
-                    ) : null}
-                    <Text style={[styles.dialogOptionLabel, { color: look?.text ?? '#5E51A4' }]}>
-                      {option.text}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={styles.dialogCancel}
-                onPress={() => setDefaultDialog(null)}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.dialogCancelLabel}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </CenteredOverlay>
-        </View>
-      </Modal>
       {sheet ? <ConfirmSheet {...sheet} onDismiss={() => setSheet(null)} /> : null}
     </SafeAreaView>
   );

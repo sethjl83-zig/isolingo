@@ -319,7 +319,7 @@ export default function StartScreen() {
       ? chosen.id
       : pickStartList(
           ordered.map(pool => ({ id: pool.id, eligible: eligibleOf(pool) > 0 })),
-          state.defaultPoolIds[studyType]?.[lang] ?? [],
+          state.defaultPoolIdByLanguage?.[lang] ? [state.defaultPoolIdByLanguage[lang]] : [],
           state.lastStudiedListIds?.[studyType]?.[lang] ?? null,
         );
     const next = nextId ? ordered.find(pool => pool.id === nextId) ?? null : null;
@@ -338,7 +338,7 @@ export default function StartScreen() {
     return () => {
       cancelled = true;
     };
-  }, [applyList, getLanguagePools, state.defaultPoolIds, state.languageSelected, state.lastStudiedListIds, studyType]));
+  }, [applyList, getLanguagePools, state.defaultPoolIdByLanguage, state.languageSelected, state.lastStudiedListIds, studyType]));
 
   const chooseSize = (size: StartDeckSize) => {
     if (!selected) return;

@@ -234,6 +234,7 @@ export async function runIdMigration(stored: StoredState | null): Promise<Stored
         onboardingComplete: true,
         languagePools: next.languagePools,
         defaultPoolIds: next.defaultPoolIds,
+        defaultPoolIdByLanguage: next.defaultPoolIdByLanguage,
       });
     } catch {
       finished = false;

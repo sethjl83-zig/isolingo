@@ -22,6 +22,7 @@ import {
   writeDirectionMode,
   writeLastStudiedList,
 } from '../utils/competencySettings';
+import { defaultAfterDelete, visibleDefaultId, withLanguageDefault } from '../utils/defaultList';
 import { getOrInitStats, updateStatsAfterCard } from '../engines/repetitionEngine';
 import { loadPersistedState, savePersistedState } from '../storage/persistedState';
 import { preloadLanguageStats } from '../storage/statsStorage';
@@ -42,7 +43,8 @@ type Action =
   | { type: 'CREATE_POOL'; pool: Pool }
   | { type: 'UPDATE_POOL'; poolId: string; updates: Partial<Omit<Pool, 'id' | 'language'>> }
   | { type: 'DELETE_POOL'; poolId: string; language: Language }
-  | { type: 'SET_DEFAULT_POOL'; studyType: StudyType; language: Language; poolIds: string[] };
+  | { type: 'SET_DEFAULT_POOL'; studyType: StudyType; language: Language; poolIds: string[] }
+  | { type: 'SET_LANGUAGE_DEFAULT'; language: Language; poolId: string | null };
 
 const initialState: AppState = {
   languageSelected: null,
@@ -54,6 +56,7 @@ const initialState: AppState = {
   sessionCardIndex: 0,
   languagePools: {},
   defaultPoolIds: { ...EMPTY_DEFAULT_POOL_IDS },
+  defaultPoolIdByLanguage: {},
 };
 
 function reducer(state: AppState, action: Action): AppState {
@@ -70,6 +73,7 @@ function reducer(state: AppState, action: Action): AppState {
         lastStudiedListIds: state.lastStudiedListIds,
         languagePools: state.languagePools,
         defaultPoolIds: state.defaultPoolIds,
+        defaultPoolIdByLanguage: state.defaultPoolIdByLanguage,
       };
 
     case 'SELECT_STUDY_TYPE':
@@ -159,8 +163,23 @@ function reducer(state: AppState, action: Action): AppState {
           ...state.languagePools,
           [action.language]: existing.filter(p => p.id !== action.poolId),
         },
+        defaultPoolIdByLanguage: defaultAfterDelete(
+          state.defaultPoolIdByLanguage,
+          action.language,
+          action.poolId,
+        ),
       };
     }
+
+    case 'SET_LANGUAGE_DEFAULT':
+      return {
+        ...state,
+        defaultPoolIdByLanguage: withLanguageDefault(
+          state.defaultPoolIdByLanguage,
+          action.language,
+          action.poolId,
+        ),
+      };
 
     case 'SET_DEFAULT_POOL':
       return {
@@ -196,9 +215,10 @@ interface AppContextValue {
   createPool: (pool: Pool) => void;
   updatePool: (poolId: string, updates: Partial<Omit<Pool, 'id' | 'language'>>) => void;
   deletePool: (poolId: string, language: Language) => void;
-  setDefaultPool: (studyType: StudyType, language: Language, poolIds: string[]) => void;
+  setLanguageDefault: (language: Language, poolId: string | null) => void;
   getLanguagePools: (language: Language) => Pool[];
-  getDefaultPools: (studyType: StudyType, language: Language) => Pool[];
+  /** The default list for this language, or null when it is unset or the list is gone. */
+  getLanguageDefault: (language: Language) => Pool | null;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -213,6 +233,7 @@ function toPersistedPayload(state: AppState) {
     onboardingComplete: true as const,
     languagePools: state.languagePools,
     defaultPoolIds: state.defaultPoolIds,
+    defaultPoolIdByLanguage: state.defaultPoolIdByLanguage,
   };
 }
 
@@ -241,6 +262,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             lastStudiedListIds: ready.lastStudiedListIds,
             languagePools: ready.languagePools,
             defaultPoolIds: ready.defaultPoolIds,
+            defaultPoolIdByLanguage: ready.defaultPoolIdByLanguage,
           },
         });
         preloadLanguageStats(ready.selectedLanguage);
@@ -272,6 +294,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     state.lastStudiedListIds,
     state.languagePools,
     state.defaultPoolIds,
+    state.defaultPoolIdByLanguage,
   ]);
 
   const requestLanguageChange = useCallback(() => {
@@ -339,9 +362,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const setDefaultPool = useCallback(
-    (studyType: StudyType, language: Language, poolIds: string[]) =>
-      dispatch({ type: 'SET_DEFAULT_POOL', studyType, language, poolIds }),
+  const setLanguageDefault = useCallback(
+    (language: Language, poolId: string | null) =>
+      dispatch({ type: 'SET_LANGUAGE_DEFAULT', language, poolId }),
     [],
   );
 
@@ -350,13 +373,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [state.languagePools],
   );
 
-  const getDefaultPools = useCallback(
-    (studyType: StudyType, language: Language): Pool[] => {
-      const ids = state.defaultPoolIds[studyType]?.[language] ?? [];
+  const getLanguageDefault = useCallback(
+    (language: Language): Pool | null => {
       const pools = state.languagePools[language] ?? [];
-      return ids.flatMap(id => pools.filter(p => p.id === id));
+      const id = visibleDefaultId(
+        state.defaultPoolIdByLanguage,
+        language,
+        new Set(pools.map(pool => pool.id)),
+      );
+      if (!id) return null;
+      return pools.find(pool => pool.id === id) ?? null;
     },
-    [state.languagePools, state.defaultPoolIds],
+    [state.languagePools, state.defaultPoolIdByLanguage],
   );
 
   return (
@@ -377,9 +405,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         createPool,
         updatePool,
         deletePool,
-        setDefaultPool,
+        setLanguageDefault,
         getLanguagePools,
-        getDefaultPools,
+        getLanguageDefault,
       }}
     >
       {children}

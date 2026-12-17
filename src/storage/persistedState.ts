@@ -11,6 +11,7 @@ import {
   ensureDeckSizes,
   ensureDirectionModes,
 } from '../utils/competencySettings';
+import { ensureLanguageDefaults, type DefaultPoolIdByLanguage } from '../utils/defaultList';
 
 const STORAGE_KEY = '@isolingo/persisted_state';
 
@@ -21,6 +22,7 @@ export interface StoredState {
   lastStudiedListIds: LastStudiedListIds;
   languagePools: Partial<Record<Language, Pool[]>>;
   defaultPoolIds: DefaultPoolIds;
+  defaultPoolIdByLanguage: DefaultPoolIdByLanguage;
 }
 
 /** Legacy on-disk shapes — read once and converted to pools; never written back. */
@@ -186,6 +188,16 @@ function attachCuratedTopicKeys(
   return next;
 }
 
+function livePoolIds(
+  languagePools: Partial<Record<Language, Pool[]>> | undefined,
+): Partial<Record<Language, readonly string[]>> {
+  const live: Partial<Record<Language, readonly string[]>> = {};
+  for (const [lang, pools] of Object.entries(languagePools ?? {})) {
+    live[lang as Language] = (pools ?? []).map(pool => pool.id);
+  }
+  return live;
+}
+
 export async function loadPersistedState(): Promise<StoredState | null> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
@@ -201,6 +213,7 @@ export async function loadPersistedState(): Promise<StoredState | null> {
     const directionMode = parsed.directionMode ?? 'mixed';
     const directionModes = ensureDirectionModes(directionMode, parsed.directionModes);
     const lastStudiedListIds = parsed.lastStudiedListIds ?? { ...EMPTY_LAST_STUDIED };
+    const defaultsPresent = Object.prototype.hasOwnProperty.call(parsed, 'defaultPoolIdByLanguage');
 
     // Current format — pools are already the source of truth.
     if (parsed.languagePools && Object.keys(parsed.languagePools).length > 0) {
@@ -213,6 +226,12 @@ export async function loadPersistedState(): Promise<StoredState | null> {
           parsed.languagePools as Partial<Record<Language, Pool[]>>,
         ),
         defaultPoolIds: parsed.defaultPoolIds ?? { ...EMPTY_DEFAULT_POOL_IDS },
+        defaultPoolIdByLanguage: ensureLanguageDefaults(
+          defaultsPresent,
+          parsed.defaultPoolIdByLanguage,
+          parsed.defaultPoolIds,
+          livePoolIds(parsed.languagePools as Partial<Record<Language, Pool[]>>),
+        ),
       };
     }
 
@@ -249,6 +268,12 @@ export async function loadPersistedState(): Promise<StoredState | null> {
         ]),
       ) as Partial<Record<Language, Pool[]>>,
       defaultPoolIds,
+      defaultPoolIdByLanguage: ensureLanguageDefaults(
+        defaultsPresent,
+        parsed.defaultPoolIdByLanguage,
+        defaultPoolIds,
+        livePoolIds(languagePools),
+      ),
     };
   } catch {
     return null;

@@ -43,8 +43,10 @@ export interface AppState {
   sessionCardIndex: number;
   /** All pools for every language. */
   languagePools: Partial<Record<Language, Pool[]>>;
-  /** Which pool ID(s) are the session default per study type + language. */
+  /** Which pool ID(s) are the session default per study type + language. Kept readable. Decisions use defaultPoolIdByLanguage. */
   defaultPoolIds: DefaultPoolIds;
+  /** One default list per language, shared by General Vocab and Gender. */
+  defaultPoolIdByLanguage: Partial<Record<Language, string>>;
 }
 
 export interface PersistedAppData {
@@ -58,8 +60,10 @@ export interface PersistedAppData {
   onboardingComplete?: boolean;
   /** All pools for every language. */
   languagePools?: Partial<Record<Language, Pool[]>>;
-  /** Default pool selections per study type + language. */
+  /** Default pool selections per study type + language. Kept for one release. Not used to decide. */
   defaultPoolIds?: DefaultPoolIds;
+  /** One default list per language. Absent until the first migration. */
+  defaultPoolIdByLanguage?: Partial<Record<Language, string>>;
 }
 
 export const MIN_BANK_SIZE = 10;
