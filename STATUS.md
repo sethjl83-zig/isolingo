@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-16: Build Your Own and Add Existing Word chips use friendly names, including Linking Words and four separate basic chips, and still filter on the raw tag. Add Missing Word offers the 23 topics plus General, with the shared topic icons tinted to match the old chips.
 - 2026-12-16: Study a Topic shows all 24 topics, sorted A–Z by the name on the row. Linking Words is the connectors list, and an older list named Connectors keeps that name and that topic. Music, Sports, Civics, Finance, School, and Science have icons. Category chips are unchanged.
 - 2026-12-15: Sheets stay invisible until their size, the safe area, and the keyboard height they need are known, then fade in over 150 ms and do not move. A shorter window only shifts a sheet enough to keep it on screen. The confirmation banner keeps the inset it first knew.
 - 2026-12-15: The up chevron on Build Your Own, Add Missing Word, and Vocab Bank no longer waits for the stack appear event. A sheet that leaves the keyboard open keeps the position it opened at. The Spanish "Why 'el agua'?" body is left aligned, with slightly less side padding, and short endings stay together.

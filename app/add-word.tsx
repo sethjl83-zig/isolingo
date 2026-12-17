@@ -24,6 +24,11 @@ import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import { TopicIcon } from '@/src/components/lists/TopicIcon';
 import { LIST_ICON_WELL, listRowTopicKey } from '@/src/components/lists/listTopicIcon';
+import {
+  addWordCategoryTags,
+  categoryChipLabel,
+  storedCategories,
+} from '@/src/utils/curatedTopics';
 import { holdBuildYourOwnWord } from './build-your-own';
 import { queueAddedWordsNote, syncListDecks } from '@/src/utils/listDeckLaunch';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
@@ -35,26 +40,11 @@ const fieldGlobe = require('@/assets/images/lists/field-globe.png');
 const fieldLanguage = require('@/assets/images/lists/field-language.png');
 const fieldUser = require('@/assets/images/lists/field-user.png');
 
-const CATEGORY_ICONS: Record<string, { source: number; width: number; height: number }> = {
-  people: { source: require('@/assets/images/lists/chip-people.png'), width: 16, height: 16 },
-  animals: { source: require('@/assets/images/lists/chip-animals.png'), width: 14, height: 14 },
-  food: { source: require('@/assets/images/lists/chip-food.png'), width: 17, height: 17 },
-  home: { source: require('@/assets/images/lists/chip-home.png'), width: 15, height: 13 },
-  travel: { source: require('@/assets/images/lists/chip-travel.png'), width: 12, height: 12 },
-  work: { source: require('@/assets/images/lists/chip-work.png'), width: 14, height: 12 },
-  objects: { source: require('@/assets/images/lists/chip-objects.png'), width: 18, height: 18 },
-  nature: { source: require('@/assets/images/lists/chip-nature.png'), width: 14, height: 14 },
-  time: { source: require('@/assets/images/lists/chip-time.png'), width: 13, height: 13 },
-  body: { source: require('@/assets/images/lists/chip-body.png'), width: 14, height: 14 },
-  general: { source: require('@/assets/images/lists/chip-general.png'), width: 12, height: 12 },
-};
-
 const POS_OPTIONS: PartOfSpeech[] = ['noun', 'verb', 'adjective', 'adverb'];
 const GENDER_OPTIONS: Gender[] = ['masculine', 'feminine', 'neuter'];
-const CATEGORIES = [
-  'people', 'animals', 'food', 'home', 'travel', 'work', 'objects',
-  'nature', 'time', 'body', 'general',
-];
+const CATEGORIES = addWordCategoryTags();
+/** Same slot the old chip drawings used, about 16 points. The well fill is off. */
+const CHIP_ICON = 16;
 
 function titleCase(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -261,7 +251,7 @@ export default function AddWordScreen() {
       partOfSpeech: pos!,
       gender: pos === 'noun' ? gender : null,
       plural: pos === 'noun' && plural.trim() ? plural.trim() : null,
-      category: categories.length > 0 ? categories : ['general'],
+      category: storedCategories(categories),
       competencies: pos === 'noun' ? ['vocab', 'gender'] : ['vocab'],
       user_added: 'y',
     };
@@ -455,20 +445,21 @@ export default function AddWordScreen() {
           <View style={styles.categoryRow}>
             {CATEGORIES.map(cat => {
               const active = categories.includes(cat);
-              const icon = CATEGORY_ICONS[cat];
               return (
                 <TouchableOpacity
                   key={cat}
                   style={[styles.categoryChip, categorySurface(active)]}
                   onPress={() => toggleCategory(cat)}
                 >
-                  <Image
-                    source={icon.source}
-                    style={{ width: icon.width, height: icon.height, tintColor: active ? '#38A19A' : '#000000', opacity: active ? 1 : 0.5 }}
-                    accessibilityIgnoresInvertColors
-                  />
+                  <View style={{ opacity: active ? 1 : 0.5 }}>
+                    <TopicIcon
+                      topicKey={cat}
+                      wellSize={CHIP_ICON}
+                      tint={active ? '#38A19A' : '#000000'}
+                    />
+                  </View>
                   <Text style={[styles.categoryText, categoryLabel(active)]}>
-                    {titleCase(cat)}
+                    {categoryChipLabel(cat)}
                   </Text>
                 </TouchableOpacity>
               );

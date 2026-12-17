@@ -43,9 +43,16 @@ export const BASIC_SUBCATEGORIES = new Set([
   'basic adverbs',
 ]);
 
-/** Display names that are not just the category id with a capital letter. */
+/**
+ * Display names that are not just the category id with a capital letter.
+ * The four basic tags stay separate chips. They are not Study a Topic rows.
+ */
 export const TOPIC_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   connectors: 'Linking Words',
+  'basic nouns': 'Basic Nouns',
+  'basic verbs': 'Basic Verbs',
+  'basic adjectives': 'Basic Adjectives',
+  'basic adverbs': 'Basic Adverbs',
 };
 
 function capitalise(value: string): string {
@@ -55,6 +62,31 @@ function capitalise(value: string): string {
 export function topicDisplayName(key: string): string {
   if (key === BASIC_WORDS_KEY) return 'Basic Words';
   return TOPIC_DISPLAY_NAMES[key] ?? capitalise(key);
+}
+
+/** Label on a category chip. The chip's value stays the raw tag. */
+export function categoryChipLabel(tag: string): string {
+  return topicDisplayName(tag);
+}
+
+/** A–Z by the name the learner sees. "Linking Words" sorts with L, not C. */
+export function sortCategoriesByLabel(tags: readonly string[]): string[] {
+  return [...tags].sort((a, b) =>
+    categoryChipLabel(a).localeCompare(categoryChipLabel(b), 'en', { sensitivity: 'base' }),
+  );
+}
+
+/**
+ * Add Missing Word chips: the 23 topics, A–Z by label, then General.
+ * The four basic tags are not topics, so they are not offered here.
+ */
+export function addWordCategoryTags(): string[] {
+  return [...sortCategoriesByLabel(CURATED_CATEGORIES), 'general'];
+}
+
+/** No selected chip still stores the general tag. Otherwise the raw tags are kept. */
+export function storedCategories(selected: readonly string[]): string[] {
+  return selected.length > 0 ? [...selected] : ['general'];
 }
 
 /**

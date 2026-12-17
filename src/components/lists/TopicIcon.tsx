@@ -126,7 +126,19 @@ function hexAlpha(hex: string, alpha: number) {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-export function TopicIcon({ topicKey, wellSize }: { topicKey: string; wellSize: number }) {
+export function TopicIcon({
+  topicKey,
+  wellSize,
+  tint,
+}: {
+  topicKey: string;
+  wellSize: number;
+  /**
+   * Chip drawing. The glyph uses this color and the well fill is left off.
+   * Omit it everywhere else. Those callers keep the colored glyph and tinted well.
+   */
+  tint?: string;
+}) {
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
   const scale = listIconScale(wellSize);
@@ -150,7 +162,9 @@ export function TopicIcon({ topicKey, wellSize }: { topicKey: string; wellSize: 
             width: wellSize,
             height: wellSize,
             borderRadius: wellSize / 2,
-            backgroundColor: vector.background ?? hexAlpha(palette.primary, 0.12),
+            backgroundColor: tint
+              ? 'transparent'
+              : (vector.background ?? hexAlpha(palette.primary, 0.12)),
           },
         ]}
       >
@@ -158,21 +172,25 @@ export function TopicIcon({ topicKey, wellSize }: { topicKey: string; wellSize: 
           <Ionicons
             name={vector.name}
             size={(vector.name === 'body' ? LIST_ICON_GLYPH.body : LIST_ICON_GLYPH.vector) * scale}
-            color={vector.color ?? (vector.name === 'body' ? BODY_COLOR : palette.primary)}
+            color={tint ?? vector.color ?? (vector.name === 'body' ? BODY_COLOR : palette.primary)}
             style={
-              vector.name === 'body'
-                ? [styles.bodyGlyph, { lineHeight: LIST_ICON_GLYPH.bodyLine * scale }]
-                : ANDROID_CENTERED_TOPICS.has(topicKey)
-                  ? styles.centeredGlyph
-                  : undefined
+              tint
+                ? styles.centeredGlyph
+                : vector.name === 'body'
+                  ? [styles.bodyGlyph, { lineHeight: LIST_ICON_GLYPH.bodyLine * scale }]
+                  : ANDROID_CENTERED_TOPICS.has(topicKey)
+                    ? styles.centeredGlyph
+                    : undefined
             }
           />
         ) : (
           <MaterialCommunityIcons
             name={vector.name}
             size={LIST_ICON_GLYPH.vector * scale}
-            color={vector.color ?? palette.primary}
-            style={ANDROID_CENTERED_TOPICS.has(topicKey) ? styles.centeredGlyph : undefined}
+            color={tint ?? vector.color ?? palette.primary}
+            style={
+              tint || ANDROID_CENTERED_TOPICS.has(topicKey) ? styles.centeredGlyph : undefined
+            }
           />
         )}
       </View>
@@ -197,13 +215,17 @@ export function TopicIcon({ topicKey, wellSize }: { topicKey: string; wellSize: 
           width: wellSize,
           height: wellSize,
           borderRadius: wellSize / 2,
-          backgroundColor: wellColor,
+          backgroundColor: tint ? 'transparent' : wellColor,
         },
       ]}
     >
       <Image
         source={image.source}
-        style={{ width: image.width * scale, height: image.height * scale }}
+        style={{
+          width: image.width * scale,
+          height: image.height * scale,
+          ...(tint ? { tintColor: tint } : null),
+        }}
         accessibilityIgnoresInvertColors
       />
     </View>

@@ -16,6 +16,7 @@ import { Colors, GenderColors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
 import { getMasterDataset } from '@/src/data';
+import { categoryChipLabel, sortCategoriesByLabel } from '@/src/utils/curatedTopics';
 import {
   filterVocabBySearch,
   getLanguageDisplayName,
@@ -135,7 +136,7 @@ export default function BuildYourOwnScreen() {
   );
 
   const allCategories = useMemo(
-    () => getUniqueCategories(masterWords),
+    () => sortCategoriesByLabel(getUniqueCategories(masterWords)),
     [masterWords],
   );
 
@@ -531,7 +532,7 @@ export default function BuildYourOwnScreen() {
                 }
               >
                 <Text style={[styles.chipText, selectedCategory === cat ? styles.chipTextOn : styles.chipTextOff]}>
-                  {cat}
+                  {categoryChipLabel(cat)}
                 </Text>
               </TouchableOpacity>
             ))}
