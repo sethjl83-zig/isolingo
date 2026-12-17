@@ -1,17 +1,24 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { PersistedAppData, StudyType, WordFrequencySetting } from '../types/state';
+import type { DirectionModes, LastStudiedListIds, PersistedAppData, StudyType, WordFrequencySetting } from '../types/state';
 import type { Language, VocabItem } from '../types/vocab';
 import type { DirectionMode } from '../types/state';
 import { normalizeFrequencySetting } from '../types/state';
 import type { Pool, PoolWord, DefaultPoolIds } from '../types/pool';
 import { EMPTY_DEFAULT_POOL_IDS, generatePoolId, snapToDeckSize } from '../types/pool';
 import { withCuratedTopicKey } from '../utils/curatedTopics';
+import {
+  EMPTY_LAST_STUDIED,
+  ensureDeckSizes,
+  ensureDirectionModes,
+} from '../utils/competencySettings';
 
 const STORAGE_KEY = '@isolingo/persisted_state';
 
 export interface StoredState {
   selectedLanguage: Language;
   directionMode: DirectionMode;
+  directionModes: DirectionModes;
+  lastStudiedListIds: LastStudiedListIds;
   languagePools: Partial<Record<Language, Pool[]>>;
   defaultPoolIds: DefaultPoolIds;
 }
@@ -174,7 +181,7 @@ function attachCuratedTopicKeys(
 ): Partial<Record<Language, Pool[]>> {
   const next: Partial<Record<Language, Pool[]>> = {};
   for (const [lang, pools] of Object.entries(languagePools)) {
-    next[lang as Language] = (pools ?? []).map(pool => withCuratedTopicKey(pool));
+    next[lang as Language] = (pools ?? []).map(pool => ensureDeckSizes(withCuratedTopicKey(pool)));
   }
   return next;
 }
@@ -192,12 +199,16 @@ export async function loadPersistedState(): Promise<StoredState | null> {
     if (!parsed.onboardingComplete) return null;
 
     const directionMode = parsed.directionMode ?? 'mixed';
+    const directionModes = ensureDirectionModes(directionMode, parsed.directionModes);
+    const lastStudiedListIds = parsed.lastStudiedListIds ?? { ...EMPTY_LAST_STUDIED };
 
     // Current format — pools are already the source of truth.
     if (parsed.languagePools && Object.keys(parsed.languagePools).length > 0) {
       return {
         selectedLanguage: parsed.selectedLanguage,
         directionMode,
+        directionModes,
+        lastStudiedListIds,
         languagePools: attachCuratedTopicKeys(
           parsed.languagePools as Partial<Record<Language, Pool[]>>,
         ),
@@ -229,7 +240,14 @@ export async function loadPersistedState(): Promise<StoredState | null> {
     return {
       selectedLanguage: parsed.selectedLanguage,
       directionMode,
-      languagePools,
+      directionModes,
+      lastStudiedListIds,
+      languagePools: Object.fromEntries(
+        Object.entries(languagePools).map(([lang, pools]) => [
+          lang,
+          (pools ?? []).map(pool => ensureDeckSizes(pool)),
+        ]),
+      ) as Partial<Record<Language, Pool[]>>,
       defaultPoolIds,
     };
   } catch {

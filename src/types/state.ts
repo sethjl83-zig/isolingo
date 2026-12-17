@@ -5,6 +5,18 @@ export type { Pool, DefaultPoolIds };
 
 export type StudyType = 'general_vocab' | 'gender';
 export type DirectionMode = 'target_to_native' | 'native_to_target' | 'mixed';
+
+/** Direction remembered separately for each competency and each language. */
+export interface DirectionModes {
+  general_vocab: Partial<Record<Language, DirectionMode>>;
+  gender: Partial<Record<Language, DirectionMode>>;
+}
+
+/** Last list a Start session used, per competency and language. */
+export interface LastStudiedListIds {
+  general_vocab: Partial<Record<Language, string>>;
+  gender: Partial<Record<Language, string>>;
+}
 export type WordStatus = 'NEW' | 'ACTIVE' | 'REINFORCEMENT';
 
 /** User-controlled study frequency for a word in the bank. */
@@ -23,6 +35,10 @@ export interface AppState {
   languageSelected: Language | null;
   studyTypeSelected: StudyType | null;
   directionMode: DirectionMode;
+  /** Per competency and language. The older directionMode field stays as a readable copy of the latest write. */
+  directionModes: DirectionModes;
+  /** Last list started from the Start screen, per competency and language. */
+  lastStudiedListIds: LastStudiedListIds;
   wordStats: Record<string, WordStats>;
   sessionCardIndex: number;
   /** All pools for every language. */
@@ -34,6 +50,10 @@ export interface AppState {
 export interface PersistedAppData {
   selectedLanguage: Language;
   directionMode: DirectionMode;
+  /** Per competency and language. Missing entries are filled from directionMode on load. */
+  directionModes?: DirectionModes;
+  /** Last list started from the Start screen. */
+  lastStudiedListIds?: LastStudiedListIds;
   /** Written only after the user explicitly picks a language. Absent in stale/legacy data. */
   onboardingComplete?: boolean;
   /** All pools for every language. */

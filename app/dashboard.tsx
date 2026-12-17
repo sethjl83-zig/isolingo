@@ -36,7 +36,6 @@ import {
 } from '@/src/utils/statsHelpers';
 import { USER_NAME_KEY, CELEBRATION_PENDING_KEY, takePendingCelebration } from './welcome';
 import { setAddListLaunchSource } from './add-list';
-import { resolveSingleListLaunch } from '@/src/utils/listDeckLaunch';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
@@ -377,7 +376,7 @@ export default function DashboardScreen() {
   const router = useRouter();
   const {
     state, isReady, selectLanguage, selectStudyType,
-    getLanguagePools, getDefaultPools,
+    getLanguagePools,
   } = useAppContext();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
@@ -505,36 +504,7 @@ export default function DashboardScreen() {
         return;
       }
 
-      // One saved default continues straight into that list. More than one
-      // stored id is old multi-list data: leave it stored and let the user pick.
-      const storedDefaultIds = state.defaultPoolIds[studyType]?.[language] ?? [];
-      if (storedDefaultIds.length > 1) {
-        router.push('/select-study-list' as never);
-        return;
-      }
-
-      const defaultPools = getDefaultPools(studyType, language);
-      if (defaultPools.length === 1) {
-        const launch = await resolveSingleListLaunch(defaultPools[0], language, studyType);
-        if (launch.screen === 'deck-size') {
-          router.push({
-            pathname: '/deck-size',
-            params: { poolIds: launch.poolIds, totalCount: launch.totalCount },
-          } as never);
-        } else {
-          router.push({
-            pathname: '/direction',
-            params: {
-              poolIds: launch.poolIds,
-              deckSize: launch.deckSize,
-              deckIds: launch.deckIds,
-            },
-          } as never);
-        }
-        return;
-      }
-
-      router.push('/select-study-list' as never);
+      router.push('/start' as never);
     } finally {
       studyNavRef.current = false;
     }

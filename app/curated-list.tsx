@@ -19,6 +19,7 @@ import type { VocabItem } from '@/src/types/vocab';
 import type { Pool } from '@/src/types/pool';
 import { generatePoolId } from '@/src/types/pool';
 import { deckSizeForNewList, resolveSingleListLaunch } from '@/src/utils/listDeckLaunch';
+import { deckSizePatch, readDeckSize, sharedDeckFields } from '@/src/utils/competencySettings';
 import type { SingleListLaunch } from '@/src/utils/listDeckLaunch';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import { TopicIcon } from '@/src/components/lists/TopicIcon';
@@ -156,6 +157,7 @@ export default function CuratedListScreen() {
     try {
       const existing = findCuratedListToReuse(getLanguagePools(language), entry);
       const wordCount = existing ? existing.words.length : entry.words.length;
+      const studyType = state.studyTypeSelected ?? 'general_vocab';
       let pool = existing;
 
       if (!pool) {
@@ -164,8 +166,7 @@ export default function CuratedListScreen() {
           name: entry.displayName,
           language,
           words: entry.words.map(item => ({ item, frequency: 'normal' as const })),
-          deckSize: deckSizeForNewList(wordCount),
-          deckSizeChosen: wordCount <= 10,
+          ...sharedDeckFields(deckSizeForNewList(wordCount), wordCount <= 10),
           createdVia: 'curated',
           pausedWordIds: [],
           topicKey: entry.key,
@@ -175,16 +176,17 @@ export default function CuratedListScreen() {
         pool = { ...pool, topicKey: entry.key };
         updatePool(pool.id, { topicKey: entry.key });
       }
-      if (pool && wordCount <= 10 && !pool.deckSizeChosen) {
-        pool = { ...pool, deckSize: wordCount, deckSizeChosen: true };
-        updatePool(pool.id, { deckSize: wordCount, deckSizeChosen: true });
+      if (pool && wordCount <= 10 && !readDeckSize(pool, studyType).deckSizeChosen) {
+        const fields = deckSizePatch(pool, studyType, wordCount, true);
+        pool = { ...pool, ...fields };
+        updatePool(pool.id, fields);
       }
 
       showConfirmation(TOPIC_ADDED_MESSAGE);
       await waitForAddedPause();
       if (pauseCancelled.current) return;
 
-      if (wordCount > 10 && !pool.deckSizeChosen) {
+      if (wordCount > 10 && !readDeckSize(pool, studyType).deckSizeChosen) {
         const { source } = getAddListLaunchSource();
         if (source === 'study_mode') {
           router.push({
@@ -207,7 +209,7 @@ export default function CuratedListScreen() {
         setPendingKey(null);
       }
     }
-  }, [language, getLanguagePools, createPool, updatePool, router, continueWithList, showConfirmation, waitForAddedPause]);
+  }, [language, state.studyTypeSelected, getLanguagePools, createPool, updatePool, router, continueWithList, showConfirmation, waitForAddedPause]);
 
   useAndroidBackHandler(
     useCallback(() => {

@@ -21,6 +21,7 @@ import { getDeckSizePref, saveDeckSizePref } from '@/src/storage/deckSizePrefs';
 import { saveListDeck } from '@/src/storage/listDecks';
 import { parsePoolIdsParam } from '@/src/utils/studyLaunch';
 import { drawSizedListDeck, resolveSingleListLaunch } from '@/src/utils/listDeckLaunch';
+import { deckSizePatch } from '@/src/utils/competencySettings';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import { useAppContext } from '@/src/context/AppContext';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
@@ -249,7 +250,13 @@ function DeckSizeContent() {
 
     if (poolIds.length === 1 && (fromCreate || fromDirection)) {
       try {
-        updatePool(poolIds[0], { deckSize: selected, deckSizeChosen: true });
+        const current = getLanguagePools(language).find(item => item.id === poolIds[0]);
+        updatePool(
+          poolIds[0],
+          current
+            ? deckSizePatch(current, studyType, selected, true)
+            : { deckSize: selected, deckSizeChosen: true },
+        );
       } catch {
         // The list keeps its previous size. Creation still finishes.
       }
@@ -261,7 +268,7 @@ function DeckSizeContent() {
       } else if (afterCreate === 'launch') {
         const found = getLanguagePools(language).find(item => item.id === poolIds[0]);
         const pool = found
-          ? { ...found, deckSize: selected, deckSizeChosen: true }
+          ? { ...found, ...deckSizePatch(found, studyType, selected, true) }
           : null;
         if (pool) {
           try {

@@ -29,6 +29,7 @@ import type { VocabItem } from '@/src/types/vocab';
 import type { Pool } from '@/src/types/pool';
 import { generatePoolId } from '@/src/types/pool';
 import { deckSizeForNewList } from '@/src/utils/listDeckLaunch';
+import { sharedDeckFields } from '@/src/utils/competencySettings';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
 import { useFieldRestore, useKeyboardTab } from '@/src/components/ui/useKeyboardTab';
 import SearchBar from '@/src/components/ui/SearchBar';
@@ -294,8 +295,7 @@ export default function BuildYourOwnScreen() {
       name: trimmed,
       language,
       words: selectedWords.map(item => ({ item, frequency: 'normal' })),
-      deckSize: deckSizeForNewList(wordCount),
-      deckSizeChosen: !needsSize,
+      ...sharedDeckFields(deckSizeForNewList(wordCount), !needsSize),
       createdVia: 'custom',
       pausedWordIds: [],
     };

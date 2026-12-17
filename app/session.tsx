@@ -50,6 +50,7 @@ import { saveSavedDeck } from '@/src/storage/savedDecks';
 import { saveListDeck } from '@/src/storage/listDecks';
 import { getDeckSizePref } from '@/src/storage/deckSizePrefs';
 import { addableStudyWords, deckSizePills, drawSizedListDeck, eligibleStudyWords, redrawDeckAvoiding, resolveRedrawCount } from '@/src/utils/listDeckLaunch';
+import { deckSizePatch, directionForStudy, readDeckSize } from '@/src/utils/competencySettings';
 import { sessionBankIds } from '@/src/utils/directionDeck';
 import { loadCardFrequency } from '@/src/storage/cardFrequency';
 import { updateWordStats } from '@/src/types/stats';
@@ -512,8 +513,14 @@ export default function SessionScreen() {
   }, []);
 
   const language = state.languageSelected;
-  const sessionDirectionRef = useRef<DirectionMode>(state.directionMode);
-  const [sessionDirection, setSessionDirection] = useState<DirectionMode>(state.directionMode);
+  const openingDirection = directionForStudy(
+    state.directionModes,
+    state.studyTypeSelected ?? 'general_vocab',
+    language,
+    state.directionMode,
+  );
+  const sessionDirectionRef = useRef<DirectionMode>(openingDirection);
+  const [sessionDirection, setSessionDirection] = useState<DirectionMode>(openingDirection);
 
   const selectSessionDirection = useCallback((mode: DirectionMode) => {
     if (mode === sessionDirectionRef.current) return;
@@ -954,7 +961,7 @@ export default function SessionScreen() {
         sweepX.value = SCREEN_WIDTH;
         sweepOpacity.value = 0;
         try {
-          let requested = pool.deckSize;
+          let requested = readDeckSize(pool, studyType).deckSize;
           try {
             const saved = await getDeckSizePref(language, studyType, [pool.id]);
             if (saved !== null) requested = saved;
@@ -1048,7 +1055,7 @@ export default function SessionScreen() {
     };
     const newIds = [...existingIds, ...enriched.map(word => word.id)];
     void saveListDeck(language, studyType, pool.id, newIds);
-    updatePool(pool.id, { deckSize: newIds.length, deckSizeChosen: true });
+    updatePool(pool.id, deckSizePatch(pool, studyType, newIds.length, true));
   }, [language, poolIds, state.studyTypeSelected, getLanguagePools, getSessionVocab, updatePool]);
 
   const shrinkDeckTo = useCallback((ids: readonly string[]) => {
@@ -1062,13 +1069,17 @@ export default function SessionScreen() {
     if (removable.length === 0) return;
     markWordsRemoved(removable);
     persistSingleListDeck();
-    updatePool(poolIds[0], {
-      deckSize: getSessionDeckIds().size,
-      deckSizeChosen: true,
-    });
+    const studyType = state.studyTypeSelected ?? 'general_vocab';
+    const pool = getLanguagePools(language).find(item => item.id === poolIds[0]);
+    updatePool(
+      poolIds[0],
+      pool
+        ? deckSizePatch(pool, studyType, getSessionDeckIds().size, true)
+        : { deckSize: getSessionDeckIds().size, deckSizeChosen: true },
+    );
     shrinkSizeRef.current = null;
     setShrinkSize(null);
-  }, [language, poolIds, currentCard, getSessionVocab, markWordsRemoved, persistSingleListDeck, getSessionDeckIds, updatePool]);
+  }, [language, poolIds, currentCard, state.studyTypeSelected, getLanguagePools, getSessionVocab, markWordsRemoved, persistSingleListDeck, getSessionDeckIds, updatePool]);
 
   const handleExit = useCallback(() => {
     const exitTarget = {

@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-17: The dashboard opens the Start screen. Start uses the real list, a deck size per competency, and a direction per competency and language. Start draws a fresh deck and opens the session. Continue is not built yet. Choose What to Study, Direction, and Deck Size still work.
 - 2026-12-16: The Start screen layout is in place and is not opened from the dashboard. List, direction, deck size, and Start or Continue are static. General Vocabulary and Gender still launch study as before.
 - 2026-12-16: Build Your Own and Add Existing Word chips use friendly names, including Linking Words and four separate basic chips, and still filter on the raw tag. Add Missing Word offers the 23 topics plus General, with the shared topic icons tinted to match the old chips.
 - 2026-12-16: Study a Topic shows all 24 topics, sorted A–Z by the name on the row. Linking Words is the connectors list, and an older list named Connectors keeps that name and that topic. Music, Sports, Civics, Finance, School, and Science have icons. Category chips are unchanged.

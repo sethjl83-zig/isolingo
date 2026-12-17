@@ -229,6 +229,8 @@ export async function runIdMigration(stored: StoredState | null): Promise<Stored
       await savePersistedState({
         selectedLanguage: next.selectedLanguage,
         directionMode: next.directionMode,
+        directionModes: next.directionModes,
+        lastStudiedListIds: next.lastStudiedListIds,
         onboardingComplete: true,
         languagePools: next.languagePools,
         defaultPoolIds: next.defaultPoolIds,

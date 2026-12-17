@@ -22,6 +22,7 @@ import { useAppContext } from '@/src/context/AppContext';
 import type { StudyType } from '@/src/types/state';
 import type { Pool } from '@/src/types/pool';
 import { resolveSingleListLaunch } from '@/src/utils/listDeckLaunch';
+import { rememberStartListPick, studyListRowAction } from '@/src/utils/competencySettings';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
@@ -47,8 +48,9 @@ function countNouns(pool: Pool): number {
 
 export default function SelectStudyListScreen() {
   const router = useRouter();
-  const { fromExit } = useLocalSearchParams<{ fromExit?: string | string[] }>();
+  const { fromExit, pick } = useLocalSearchParams<{ fromExit?: string | string[]; pick?: string | string[] }>();
   const showHome = fromExit === '1' || (Array.isArray(fromExit) && fromExit.includes('1'));
+  const pickMode = pick === '1' || (Array.isArray(pick) && pick.includes('1'));
   const { state, getLanguagePools } = useAppContext();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
@@ -79,8 +81,15 @@ export default function SelectStudyListScreen() {
   const navigatingRef = useRef(false);
   const countLabel = isGender ? 'nouns' : 'words';
 
-  const openList = useCallback(async (pool: Pool) => {
-    if (navigatingRef.current || !language) return;
+  const openList = useCallback(async (pool: Pool, disabled: boolean) => {
+    const action = studyListRowAction({ pickMode, disabled });
+    if (action === 'disabled' || navigatingRef.current || !language) return;
+    if (action === 'pick') {
+      navigatingRef.current = true;
+      rememberStartListPick(pool.id);
+      router.back();
+      return;
+    }
     navigatingRef.current = true;
     try {
       const launch = await resolveSingleListLaunch(pool, language, studyType);
@@ -102,11 +111,15 @@ export default function SelectStudyListScreen() {
     } finally {
       navigatingRef.current = false;
     }
-  }, [language, studyType, router]);
+  }, [language, studyType, router, pickMode]);
 
   const navigation = useNavigation();
 
   const handleBack = useCallback(() => {
+    if (pickMode) {
+      router.back();
+      return;
+    }
     const state = navigation.getState();
     const plan = planStudyListBack(state?.routes ?? [], state?.index ?? 0);
     if (plan === 'back') {
@@ -114,7 +127,7 @@ export default function SelectStudyListScreen() {
       return;
     }
     goHome(navigation);
-  }, [navigation, router]);
+  }, [navigation, router, pickMode]);
 
   const handleHome = useCallback(() => {
     goHome(navigation);
@@ -176,7 +189,7 @@ export default function SelectStudyListScreen() {
               <TouchableOpacity
                 key={pool.id}
                 style={[styles.cardShadow, disabled && styles.rowDisabled]}
-                onPress={() => !disabled && openList(pool)}
+                onPress={() => openList(pool, disabled)}
                 activeOpacity={disabled ? 1 : 0.75}
                 disabled={disabled}
               >

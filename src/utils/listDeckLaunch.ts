@@ -4,6 +4,7 @@
  * A longer list uses its chosen deck size, or Deck Size when an older list has none.
  */
 import { snapToDeckSize, type Pool } from '../types/pool';
+import { readDeckSize } from './competencySettings';
 import type { StudyType, WordFrequencySetting } from '../types/state';
 import type { Language, VocabItem } from '../types/vocab';
 import { getListDeck, saveListDeck } from '../storage/listDecks';
@@ -249,7 +250,8 @@ export async function resolveSingleListLaunch(
   }
 
   const eligible = eligibleStudyWords(pool, studyType);
-  if (eligible.length > 10 && !(pool.deckSizeChosen && pool.deckSize > 0)) {
+  const remembered = readDeckSize(pool, studyType);
+  if (eligible.length > 10 && !(remembered.deckSizeChosen && remembered.deckSize > 0)) {
     return {
       screen: 'deck-size',
       poolIds,
@@ -261,7 +263,7 @@ export async function resolveSingleListLaunch(
     const deckIds = drawSizedListDeck(
       pool,
       studyType,
-      resolveRedrawCount(pool.deckSize, eligible.length),
+      resolveRedrawCount(remembered.deckSize, eligible.length),
     );
     if (deckIds.length > 0) {
       await saveListDeck(language, studyType, pool.id, deckIds);

@@ -16,6 +16,12 @@ import type {
 import type { Language } from '../types/vocab';
 import type { Pool } from '../types/pool';
 import { EMPTY_DEFAULT_POOL_IDS } from '../types/pool';
+import {
+  EMPTY_DIRECTION_MODES,
+  EMPTY_LAST_STUDIED,
+  writeDirectionMode,
+  writeLastStudiedList,
+} from '../utils/competencySettings';
 import { getOrInitStats, updateStatsAfterCard } from '../engines/repetitionEngine';
 import { loadPersistedState, savePersistedState } from '../storage/persistedState';
 import { preloadLanguageStats } from '../storage/statsStorage';
@@ -28,6 +34,7 @@ type Action =
   | { type: 'SELECT_LANGUAGE'; language: Language }
   | { type: 'SELECT_STUDY_TYPE'; studyType: StudyType }
   | { type: 'SET_DIRECTION_MODE'; mode: DirectionMode }
+  | { type: 'SET_LAST_STUDIED_LIST'; studyType: StudyType; language: Language; poolId: string }
   | { type: 'RECORD_CARD_RESULT'; vocabId: string; correct: boolean }
   | { type: 'INCREMENT_CARD_INDEX' }
   | { type: 'RESET_SESSION' }
@@ -41,6 +48,8 @@ const initialState: AppState = {
   languageSelected: null,
   studyTypeSelected: null,
   directionMode: 'mixed',
+  directionModes: { ...EMPTY_DIRECTION_MODES },
+  lastStudiedListIds: { ...EMPTY_LAST_STUDIED },
   wordStats: {},
   sessionCardIndex: 0,
   languagePools: {},
@@ -57,6 +66,8 @@ function reducer(state: AppState, action: Action): AppState {
         ...initialState,
         languageSelected: action.language,
         directionMode: state.directionMode,
+        directionModes: state.directionModes,
+        lastStudiedListIds: state.lastStudiedListIds,
         languagePools: state.languagePools,
         defaultPoolIds: state.defaultPoolIds,
       };
@@ -69,8 +80,28 @@ function reducer(state: AppState, action: Action): AppState {
         sessionCardIndex: 0,
       };
 
-    case 'SET_DIRECTION_MODE':
-      return { ...state, directionMode: action.mode };
+    case 'SET_DIRECTION_MODE': {
+      const studyType = state.studyTypeSelected;
+      const language = state.languageSelected;
+      return {
+        ...state,
+        directionMode: action.mode,
+        directionModes: studyType && language
+          ? writeDirectionMode(state.directionModes, studyType, language, action.mode)
+          : state.directionModes,
+      };
+    }
+
+    case 'SET_LAST_STUDIED_LIST':
+      return {
+        ...state,
+        lastStudiedListIds: writeLastStudiedList(
+          state.lastStudiedListIds,
+          action.studyType,
+          action.language,
+          action.poolId,
+        ),
+      };
 
     case 'RECORD_CARD_RESULT': {
       const existing = getOrInitStats(state.wordStats, action.vocabId);
@@ -156,6 +187,7 @@ interface AppContextValue {
   selectLanguage: (language: Language) => void;
   selectStudyType: (studyType: StudyType) => void;
   setDirectionMode: (mode: DirectionMode) => void;
+  setLastStudiedList: (studyType: StudyType, language: Language, poolId: string) => void;
   recordCardResult: (vocabId: string, correct: boolean) => void;
   incrementCardIndex: () => void;
   resetSession: () => void;
@@ -176,6 +208,8 @@ function toPersistedPayload(state: AppState) {
   return {
     selectedLanguage: state.languageSelected,
     directionMode: state.directionMode,
+    directionModes: state.directionModes,
+    lastStudiedListIds: state.lastStudiedListIds,
     onboardingComplete: true as const,
     languagePools: state.languagePools,
     defaultPoolIds: state.defaultPoolIds,
@@ -203,6 +237,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           payload: {
             languageSelected: ready.selectedLanguage,
             directionMode: ready.directionMode,
+            directionModes: ready.directionModes,
+            lastStudiedListIds: ready.lastStudiedListIds,
             languagePools: ready.languagePools,
             defaultPoolIds: ready.defaultPoolIds,
           },
@@ -232,6 +268,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isReady,
     state.languageSelected,
     state.directionMode,
+    state.directionModes,
+    state.lastStudiedListIds,
     state.languagePools,
     state.defaultPoolIds,
   ]);
@@ -252,6 +290,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setDirectionMode = useCallback(
     (mode: DirectionMode) => dispatch({ type: 'SET_DIRECTION_MODE', mode }),
+    [],
+  );
+
+  const setLastStudiedList = useCallback(
+    (studyType: StudyType, language: Language, poolId: string) =>
+      dispatch({ type: 'SET_LAST_STUDIED_LIST', studyType, language, poolId }),
     [],
   );
 
@@ -325,6 +369,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         selectLanguage,
         selectStudyType,
         setDirectionMode,
+        setLastStudiedList,
         recordCardResult,
         incrementCardIndex,
         resetSession,

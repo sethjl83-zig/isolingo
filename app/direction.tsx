@@ -24,6 +24,7 @@ import {
   type DirectionDeckView,
 } from '@/src/utils/directionDeck';
 import { saveListDeck } from '@/src/storage/listDecks';
+import { deckSizePatch, directionForStudy, readDeckSize } from '@/src/utils/competencySettings';
 import {
   deckSizeChoices,
   drawSizedListDeck,
@@ -109,7 +110,12 @@ export default function DirectionScreen() {
 
   // studyTypeSelected is set by the dashboard before navigating here.
   const studyType: StudyType = state.studyTypeSelected ?? 'general_vocab';
-  const directionMode = state.directionMode;
+  const directionMode = directionForStudy(
+    state.directionModes,
+    studyType,
+    state.languageSelected,
+    state.directionMode,
+  );
   const listId = useMemo(() => parsePoolIdsParam(poolIds)[0] ?? '', [poolIds]);
   const routeDeckIds = useMemo(() => parsePoolIdsParam(deckIds), [deckIds]);
   const pool = useMemo(() => {
@@ -204,7 +210,7 @@ export default function DirectionScreen() {
     setTrackedDeck({ listId: pool.id, deckIds: idsInList(next, poolWordIds) });
     void saveListDeck(state.languageSelected, studyType, pool.id, next);
     if (chosenSize !== null) {
-      updatePool(pool.id, { deckSize: chosenSize, deckSizeChosen: true });
+      updatePool(pool.id, deckSizePatch(pool, studyType, chosenSize, true));
     }
     setNewDeckOpen(false);
     showConfirmation('New deck drawn');
@@ -217,7 +223,7 @@ export default function DirectionScreen() {
       applyDrawnDeck(drawSizedListDeck(pool, studyType, activeDeck.length), null);
       return;
     }
-    const requested = activeDeck.length > 0 ? activeDeck.length : pool.deckSize;
+    const requested = activeDeck.length > 0 ? activeDeck.length : readDeckSize(pool, studyType).deckSize;
     const snapped = newDeckChoices.includes(requested)
       ? requested
       : resolveRedrawCount(requested, eligibleCount);

@@ -44,6 +44,14 @@ export interface Pool {
    * Absent on lists made before that, which still ask for a size on first open.
    */
   deckSizeChosen?: boolean;
+  /**
+   * Deck size remembered separately for General Vocab and Gender.
+   * Filled once from deckSize when an older list is opened. Those older fields stay.
+   */
+  deckSizes?: {
+    general_vocab?: { deckSize: number; deckSizeChosen?: boolean };
+    gender?: { deckSize: number; deckSizeChosen?: boolean };
+  };
   /** How the pool was originally created (reference only, not user-facing). */
   createdVia: PoolCreatedVia;
   /**

@@ -1,7 +1,8 @@
 /**
  * SCREEN — START
- * Static layout. The dashboard does not open this screen yet.
- * Direction and deck size live in component state and are not saved.
+ * Opened from the dashboard for the competency that was just chosen.
+ * The list, direction, and deck size are the real saved values.
+ * Start draws a fresh deck. Continue is a later step.
  */
 import React, { useCallback, useRef, useState } from 'react';
 import {
@@ -17,39 +18,45 @@ import {
   PixelRatio,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import { TopicIcon } from '@/src/components/lists/TopicIcon';
-import { LIST_ICON_WELL } from '@/src/components/lists/listTopicIcon';
+import { LIST_ICON_WELL, listRowTopicKey } from '@/src/components/lists/listTopicIcon';
 import StudyButton from '@/src/components/ui/StudyButton';
-import type { DirectionMode } from '@/src/types/state';
+import type { DirectionMode, StudyType } from '@/src/types/state';
 import type { Language } from '@/src/types/vocab';
+import type { Pool } from '@/src/types/pool';
 import {
-  defaultStartDeckSize,
-  startActions,
+  startCountLabel,
+  freshDeckCount,
+  snappedDeckSize,
   startDeckPills,
+  startEmptyMessage,
+  startLaunchLabel,
   studyingAllLine,
-  wordCountLabel,
   type StartDeckSize,
 } from '@/src/utils/startScreenState';
+import {
+  deckSizePatch,
+  directionForStudy,
+  pickStartList,
+  readDeckSize,
+  sessionLaunchParams,
+  takeStartListPick,
+} from '@/src/utils/competencySettings';
+import {
+  drawSizedListDeck,
+  eligibleStudyWords,
+  loadContinuableDeck,
+} from '@/src/utils/listDeckLaunch';
+import { saveListDeck } from '@/src/storage/listDecks';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 const rowChevron = require('@/assets/images/lists/row-chevron.png');
-
-/**
- * Stand-in content until the screen is wired.
- * Set hasSavedDeck to true to preview Continue and Start New.
- */
-const START_PREVIEW = {
-  listName: 'List 1',
-  wordCount: 20,
-  hasSavedDeck: false,
-  savedDeckWordCount: 12,
-};
 
 const MODES: DirectionMode[] = ['target_to_native', 'native_to_target', 'mixed'];
 const TRACK_HEIGHT = 29;
@@ -243,16 +250,121 @@ export default function StartScreen() {
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
-  const { state } = useAppContext();
+  const { state, setDirectionMode, updatePool, setLastStudiedList, getLanguagePools } = useAppContext();
   const language = state.languageSelected ?? 'de';
-  const title = state.studyTypeSelected === 'gender' ? 'Gender' : 'General Vocab';
-  const [direction, setDirection] = useState<DirectionMode>('mixed');
-  const pills = startDeckPills(START_PREVIEW.wordCount);
-  const [deckSize, setDeckSize] = useState<StartDeckSize | null>(
-    defaultStartDeckSize(START_PREVIEW.wordCount),
+  const studyType: StudyType = state.studyTypeSelected === 'gender' ? 'gender' : 'general_vocab';
+  const isGender = studyType === 'gender';
+  const title = isGender ? 'Gender' : 'General Vocab';
+  const direction = directionForStudy(
+    state.directionModes,
+    studyType,
+    state.languageSelected,
+    state.directionMode,
   );
-  const allLine = studyingAllLine(START_PREVIEW.wordCount);
-  const actions = startActions(START_PREVIEW.hasSavedDeck, START_PREVIEW.savedDeckWordCount);
+  const [listId, setListId] = useState<string | null>(null);
+  const [eligibleCount, setEligibleCount] = useState(0);
+  const [deckSize, setDeckSize] = useState<StartDeckSize | null>(null);
+  const [hasSavedDeck, setHasSavedDeck] = useState(false);
+  const startingRef = useRef(false);
+  const listIdRef = useRef<string | null>(null);
+  listIdRef.current = listId;
+
+  const pools = state.languageSelected ? getLanguagePools(state.languageSelected) : [];
+  const selected = pools.find(pool => pool.id === listId) ?? null;
+  const pills = startDeckPills(eligibleCount);
+  const allLine = selected ? studyingAllLine(eligibleCount) : null;
+  const launchLabel = startLaunchLabel(hasSavedDeck);
+  const emptyMessage = startEmptyMessage(isGender);
+
+  const applyList = useCallback((pool: Pool | null, count: number) => {
+    setListId(pool?.id ?? null);
+    setEligibleCount(count);
+    const remembered = pool ? readDeckSize(pool, studyType) : null;
+    const snapped = pool
+      ? snappedDeckSize(remembered?.deckSizeChosen ? remembered.deckSize : count, count)
+      : null;
+    setDeckSize(snapped);
+    if (
+      pool &&
+      remembered &&
+      snapped != null &&
+      remembered.deckSizeChosen &&
+      remembered.deckSize !== snapped
+    ) {
+      updatePool(pool.id, deckSizePatch(pool, studyType, snapped, true));
+    }
+  }, [studyType, updatePool]);
+
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    const lang = state.languageSelected;
+    if (!lang) {
+      applyList(null, 0);
+      setHasSavedDeck(false);
+      return undefined;
+    }
+    const ordered = [...getLanguagePools(lang)].sort((a, b) =>
+      a.name.toLocaleLowerCase().localeCompare(b.name.toLocaleLowerCase()),
+    );
+    const eligibleOf = (pool: Pool) => eligibleStudyWords(pool, studyType).length;
+    const pickedId = takeStartListPick();
+    const picked = pickedId ? ordered.find(pool => pool.id === pickedId) : undefined;
+    const current = ordered.find(pool => pool.id === listIdRef.current);
+    const chosen = picked
+      ?? (current && eligibleOf(current) > 0 ? current : null);
+    const nextId = chosen
+      ? chosen.id
+      : pickStartList(
+          ordered.map(pool => ({ id: pool.id, eligible: eligibleOf(pool) > 0 })),
+          state.defaultPoolIds[studyType]?.[lang] ?? [],
+          state.lastStudiedListIds?.[studyType]?.[lang] ?? null,
+        );
+    const next = nextId ? ordered.find(pool => pool.id === nextId) ?? null : null;
+    const count = next ? eligibleOf(next) : 0;
+    applyList(next, count);
+    if (!next) {
+      setHasSavedDeck(false);
+      return undefined;
+    }
+    void loadContinuableDeck(next, lang, studyType).then(saved => {
+      if (!cancelled) setHasSavedDeck(saved !== null && saved.length > 0);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyList, getLanguagePools, state.defaultPoolIds, state.languageSelected, state.lastStudiedListIds, studyType]));
+
+  const chooseSize = (size: StartDeckSize) => {
+    if (!selected) return;
+    setDeckSize(size);
+    updatePool(selected.id, deckSizePatch(selected, studyType, size, true));
+  };
+
+  const openPicker = () => {
+    router.push({ pathname: '/select-study-list', params: { pick: '1' } } as never);
+  };
+
+  const startNew = async () => {
+    if (startingRef.current || !selected || !state.languageSelected || eligibleCount <= 0) return;
+    startingRef.current = true;
+    try {
+      const words = eligibleStudyWords(selected, studyType);
+      const count = freshDeckCount(words.length, deckSize ?? words.length);
+      const deckIds = words.length <= 10
+        ? words.map(word => word.id)
+        : drawSizedListDeck(selected, studyType, count);
+      if (deckIds.length === 0) return;
+      await saveListDeck(state.languageSelected, studyType, selected.id, deckIds);
+      setLastStudiedList(studyType, state.languageSelected, selected.id);
+      setHasSavedDeck(true);
+      router.push({
+        pathname: '/session',
+        params: sessionLaunchParams(selected.id, deckIds),
+      } as never);
+    } finally {
+      startingRef.current = false;
+    }
+  };
 
   const goBack = useCallback(() => {
     router.back();
@@ -292,17 +404,21 @@ export default function StartScreen() {
         showsVerticalScrollIndicator={false}
       >
         <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => {}}
+          activeOpacity={0.75}
+          onPress={openPicker}
           accessibilityRole="button"
-          accessibilityLabel={`${START_PREVIEW.listName}, ${wordCountLabel(START_PREVIEW.wordCount)}`}
+          accessibilityLabel={selected ? `${selected.name}, ${startCountLabel(eligibleCount, isGender)}` : emptyMessage}
         >
           <View style={styles.cardShadow}>
             <View style={[styles.card, { borderColor: palette.listCardBorder }]}>
-              <TopicIcon topicKey="" wellSize={LIST_ICON_WELL.row} />
+              <TopicIcon topicKey={selected ? listRowTopicKey(selected) : ''} wellSize={LIST_ICON_WELL.row} />
               <View style={styles.cardInfo}>
-                <Text style={styles.cardName} numberOfLines={1}>{START_PREVIEW.listName}</Text>
-                <Text style={styles.cardCount}>{wordCountLabel(START_PREVIEW.wordCount)}</Text>
+                <Text style={styles.cardName} numberOfLines={1}>
+                  {selected ? selected.name : emptyMessage}
+                </Text>
+                {selected ? (
+                  <Text style={styles.cardCount}>{startCountLabel(eligibleCount, isGender)}</Text>
+                ) : null}
               </View>
               <Image source={rowChevron} style={styles.rowChevron} accessibilityIgnoresInvertColors />
             </View>
@@ -311,53 +427,47 @@ export default function StartScreen() {
 
         <View style={styles.block}>
           <Text style={styles.sectionLabel}>Direction</Text>
-          <DirectionSlider language={language} direction={direction} onChange={setDirection} />
+          <DirectionSlider language={language} direction={direction} onChange={setDirectionMode} />
         </View>
 
-        <View style={styles.block}>
-          <Text style={styles.sectionLabel}>Deck size</Text>
-          {allLine ? (
-            <Text style={styles.allLine}>{allLine}</Text>
-          ) : (
-            <View style={styles.pills}>
-              {pills.map(size => {
-                const selected = size === deckSize;
-                return (
-                  <TouchableOpacity
-                    key={size}
-                    style={[styles.pill, selected ? styles.pillOn : styles.pillOff]}
-                    onPress={() => setDeckSize(size)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`${size} words`}
-                  >
-                    <Text style={[styles.pillText, selected ? styles.pillTextOn : styles.pillTextOff, androidFont]}>
-                      {size}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          )}
-        </View>
+        {selected ? (
+          <View style={styles.block}>
+            <Text style={styles.sectionLabel}>Deck size</Text>
+            {allLine ? (
+              <Text style={styles.allLine}>{allLine}</Text>
+            ) : (
+              <View style={styles.pills}>
+                {pills.map(size => {
+                  const on = size === deckSize;
+                  return (
+                    <TouchableOpacity
+                      key={size}
+                      style={[styles.pill, on ? styles.pillOn : styles.pillOff]}
+                      onPress={() => chooseSize(size)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={`${size} words`}
+                    >
+                      <Text style={[styles.pillText, on ? styles.pillTextOn : styles.pillTextOff, androidFont]}>
+                        {size}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        ) : null}
 
         <View style={styles.actions}>
           <StudyButton
-            label={actions.primaryLabel}
+            label={launchLabel}
             variant="primary"
             size="medium"
-            onPress={() => {}}
+            disabled={!selected || eligibleCount <= 0}
+            onPress={() => { void startNew(); }}
             style={styles.actionButton}
           />
-          {actions.secondaryLabel ? (
-            <StudyButton
-              label={actions.secondaryLabel}
-              variant="secondary"
-              size="medium"
-              onPress={() => {}}
-              style={styles.actionButton}
-            />
-          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
