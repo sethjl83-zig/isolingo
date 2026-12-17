@@ -2,7 +2,7 @@
  * SCREEN — START
  * Opened from the dashboard for the competency that was just chosen.
  * The list, direction, and deck size are the real saved values.
- * Start draws a fresh deck. Continue is a later step.
+ * Continue reopens the saved deck. Start draws a fresh one.
  */
 import React, { useCallback, useRef, useState } from 'react';
 import {
@@ -32,11 +32,12 @@ import type { Language } from '@/src/types/vocab';
 import type { Pool } from '@/src/types/pool';
 import {
   startCountLabel,
+  continueDeckIds,
   freshDeckCount,
   snappedDeckSize,
+  startActions,
   startDeckPills,
   startEmptyMessage,
-  startLaunchLabel,
   studyingAllLine,
   type StartDeckSize,
 } from '@/src/utils/startScreenState';
@@ -264,16 +265,17 @@ export default function StartScreen() {
   const [listId, setListId] = useState<string | null>(null);
   const [eligibleCount, setEligibleCount] = useState(0);
   const [deckSize, setDeckSize] = useState<StartDeckSize | null>(null);
-  const [hasSavedDeck, setHasSavedDeck] = useState(false);
+  const [continuableIds, setContinuableIds] = useState<string[]>([]);
   const startingRef = useRef(false);
   const listIdRef = useRef<string | null>(null);
+  const shownDeckListRef = useRef<string | null>(null);
   listIdRef.current = listId;
 
   const pools = state.languageSelected ? getLanguagePools(state.languageSelected) : [];
   const selected = pools.find(pool => pool.id === listId) ?? null;
   const pills = startDeckPills(eligibleCount);
   const allLine = selected ? studyingAllLine(eligibleCount) : null;
-  const launchLabel = startLaunchLabel(hasSavedDeck);
+  const actions = startActions(continuableIds.length > 0, continuableIds.length);
   const emptyMessage = startEmptyMessage(isGender);
 
   const applyList = useCallback((pool: Pool | null, count: number) => {
@@ -300,7 +302,8 @@ export default function StartScreen() {
     const lang = state.languageSelected;
     if (!lang) {
       applyList(null, 0);
-      setHasSavedDeck(false);
+      setContinuableIds([]);
+      shownDeckListRef.current = null;
       return undefined;
     }
     const ordered = [...getLanguagePools(lang)].sort((a, b) =>
@@ -322,12 +325,15 @@ export default function StartScreen() {
     const next = nextId ? ordered.find(pool => pool.id === nextId) ?? null : null;
     const count = next ? eligibleOf(next) : 0;
     applyList(next, count);
-    if (!next) {
-      setHasSavedDeck(false);
-      return undefined;
+    if ((next?.id ?? null) !== shownDeckListRef.current) {
+      shownDeckListRef.current = next?.id ?? null;
+      setContinuableIds([]);
     }
+    if (!next) return undefined;
+    const requestedId = next.id;
     void loadContinuableDeck(next, lang, studyType).then(saved => {
-      if (!cancelled) setHasSavedDeck(saved !== null && saved.length > 0);
+      if (cancelled || shownDeckListRef.current !== requestedId) return;
+      setContinuableIds(continueDeckIds(saved) ?? []);
     });
     return () => {
       cancelled = true;
@@ -344,6 +350,21 @@ export default function StartScreen() {
     router.push({ pathname: '/select-study-list', params: { pick: '1' } } as never);
   };
 
+  const continueSaved = () => {
+    if (startingRef.current || !selected || !state.languageSelected || continuableIds.length === 0) return;
+    startingRef.current = true;
+    try {
+      const deckIds = continuableIds.slice();
+      setLastStudiedList(studyType, state.languageSelected, selected.id);
+      router.push({
+        pathname: '/session',
+        params: sessionLaunchParams(selected.id, deckIds),
+      } as never);
+    } finally {
+      startingRef.current = false;
+    }
+  };
+
   const startNew = async () => {
     if (startingRef.current || !selected || !state.languageSelected || eligibleCount <= 0) return;
     startingRef.current = true;
@@ -356,7 +377,8 @@ export default function StartScreen() {
       if (deckIds.length === 0) return;
       await saveListDeck(state.languageSelected, studyType, selected.id, deckIds);
       setLastStudiedList(studyType, state.languageSelected, selected.id);
-      setHasSavedDeck(true);
+      setContinuableIds(deckIds.slice());
+      shownDeckListRef.current = selected.id;
       router.push({
         pathname: '/session',
         params: sessionLaunchParams(selected.id, deckIds),
@@ -461,13 +483,26 @@ export default function StartScreen() {
 
         <View style={styles.actions}>
           <StudyButton
-            label={launchLabel}
+            label={actions.primaryLabel}
             variant="primary"
             size="medium"
-            disabled={!selected || eligibleCount <= 0}
-            onPress={() => { void startNew(); }}
+            disabled={actions.kind === 'continue' ? !selected : (!selected || eligibleCount <= 0)}
+            onPress={() => {
+              if (actions.kind === 'continue') continueSaved();
+              else void startNew();
+            }}
             style={styles.actionButton}
           />
+          {actions.secondaryLabel ? (
+            <StudyButton
+              label={actions.secondaryLabel}
+              variant="secondary"
+              size="medium"
+              disabled={!selected || eligibleCount <= 0}
+              onPress={() => { void startNew(); }}
+              style={styles.actionButton}
+            />
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>

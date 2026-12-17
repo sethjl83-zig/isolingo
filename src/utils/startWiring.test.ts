@@ -15,15 +15,17 @@ import {
   writeDirectionMode,
 } from './competencySettings.ts';
 import {
+  continueDeckIds,
   freshDeckCount,
   snappedDeckSize,
+  startActions,
   startCountLabel,
   startDeckPills,
   startEmptyMessage,
-  startLaunchLabel,
   studyingAllLine,
 } from './startScreenState.ts';
-import { drawSizedListDeck, eligibleStudyWords, resolveRedrawCount } from './listDeckLaunch.ts';
+import { drawSizedListDeck, eligibleStudyWords, keptContinuableIds, resolveRedrawCount } from './listDeckLaunch.ts';
+import { listDeckKey } from '../storage/listDecks.ts';
 import type { Pool } from '../types/pool.ts';
 
 const rows: string[] = [];
@@ -215,10 +217,75 @@ check(
   params.poolIds === '["nouns"]' && params.deckSize === '3' && params.deckIds === '["a","b","c"]',
   `${params.poolIds} size ${params.deckSize}`,
 );
+const withDeck = startActions(true, 12);
+const noSaved = startActions(false, 12);
 check(
-  'the launch button is Start, or Start New when a deck is already saved',
-  startLaunchLabel(false) === 'Start' && startLaunchLabel(true) === 'Start New',
-  `${startLaunchLabel(false)} / ${startLaunchLabel(true)}`,
+  'a saved deck shows Continue and Start New',
+  withDeck.kind === 'continue'
+    && withDeck.primaryLabel === 'Continue (12 words)'
+    && withDeck.secondaryLabel === 'Start New'
+    && noSaved.kind === 'start'
+    && noSaved.secondaryLabel === null,
+  withDeck.kind === 'continue' ? `${withDeck.primaryLabel} / ${withDeck.secondaryLabel}` : withDeck.primaryLabel,
+);
+const oneWord = continueDeckIds(['only']);
+const oneActions = startActions(oneWord !== null, oneWord?.length ?? 0);
+check(
+  'one saved word says 1 word',
+  oneActions.kind === 'continue' && oneActions.primaryLabel === 'Continue (1 word)',
+  oneActions.kind === 'continue' ? oneActions.primaryLabel : '',
+);
+const reduced = keptContinuableIds(['c', 'a', 'b'], ['c', 'b'], []);
+const reducedIds = continueDeckIds(reduced);
+check(
+  'removed ids drop out and the rest keep their order',
+  reducedIds?.join(',') === 'c,b' && startActions(true, reducedIds?.length ?? 0).primaryLabel === 'Continue (2 words)',
+  reducedIds?.join(',') ?? 'none',
+);
+const paused = keptContinuableIds(['c', 'a', 'b'], ['c', 'a', 'b'], ['a']);
+check(
+  'paused ids drop out',
+  continueDeckIds(paused)?.join(',') === 'c,b',
+  continueDeckIds(paused)?.join(',') ?? 'none',
+);
+const allGone = keptContinuableIds(['a', 'b'], ['x'], []);
+const allPaused = keptContinuableIds(['a', 'b'], ['a', 'b'], ['a', 'b']);
+const emptiedIds = continueDeckIds(keptContinuableIds([], ['a'], []));
+const missing = continueDeckIds(keptContinuableIds(null, ['a'], []));
+check(
+  'all removed, all paused, an emptied deck, or no deck shows Start only',
+  allGone === null
+    && allPaused === null
+    && emptiedIds === null
+    && missing === null
+    && startActions(false, 0).kind === 'start',
+  'Start',
+);
+const continued = continueDeckIds(['c', 'a', 'b']);
+const continueParams = sessionLaunchParams('nouns', continued ?? []);
+check(
+  'Continue passes the saved ids in order and deckSize equal to N',
+  continueParams.deckIds === '["c","a","b"]' && continueParams.deckSize === '3',
+  `${continueParams.deckIds} size ${continueParams.deckSize}`,
+);
+check(
+  'a General deck is a different store entry from a Gender deck',
+  listDeckKey('de', 'general_vocab', 'nouns') !== listDeckKey('de', 'gender', 'nouns'),
+  `${listDeckKey('de', 'general_vocab', 'nouns')} vs ${listDeckKey('de', 'gender', 'nouns')}`,
+);
+const afterSession = continueDeckIds(keptContinuableIds(['c', 'a', 'b'], ['c'], []));
+check(
+  'a refocus after words leave the list refreshes N',
+  startActions(true, 3).primaryLabel === 'Continue (3 words)'
+    && afterSession?.length === 1
+    && startActions(true, afterSession?.length ?? 0).primaryLabel === 'Continue (1 word)',
+  afterSession?.join(',') ?? 'none',
+);
+const otherList = continueDeckIds(keptContinuableIds(null, ['z'], []));
+check(
+  'picking a list with no saved deck changes the button to Start',
+  otherList === null && startActions(false, 0).primaryLabel === 'Start',
+  'Start',
 );
 check(
   'an empty gender list says there are no nouns',
@@ -274,16 +341,37 @@ check(
   `${drawn.length} nouns`,
 );
 
+const continueBody = start.slice(start.indexOf('const continueSaved'), start.indexOf('const startNew'));
+const startNewBody = start.slice(start.indexOf('const startNew'), start.indexOf('const goBack'));
+const sizeBody = start.slice(start.indexOf('const chooseSize'), start.indexOf('const openPicker'));
 check(
-  'Start New saves a fresh deck and pushes the session',
-  start.includes('saveListDeck')
-    && start.includes('drawSizedListDeck')
-    && start.includes("pathname: '/session'")
-    && start.includes('router.push')
-    && start.includes('setLastStudiedList')
-    && start.includes('startLaunchLabel')
-    && !start.includes('Continue ('),
-  'push session',
+  'Continue pushes the saved deck and does not draw or save it',
+  continueBody.includes('sessionLaunchParams')
+    && continueBody.includes('router.push')
+    && continueBody.includes("pathname: '/session'")
+    && continueBody.includes('setLastStudiedList')
+    && !continueBody.includes('drawSizedListDeck')
+    && !continueBody.includes('saveListDeck'),
+  'continue',
+);
+check(
+  'Start New still replaces the saved deck',
+  startNewBody.includes('drawSizedListDeck')
+    && startNewBody.includes('saveListDeck')
+    && startNewBody.includes('router.push'),
+  'start new',
+);
+check(
+  'deck size pills do not change the saved deck',
+  sizeBody.includes('deckSizePatch')
+    && !sizeBody.includes('saveListDeck')
+    && !sizeBody.includes('setContinuableIds'),
+  'pills',
+);
+check(
+  'the buttons reload the continuable deck when the screen is shown',
+  start.includes('useFocusEffect') && start.includes('loadContinuableDeck(next, lang, studyType)'),
+  'focus',
 );
 
 const session = read('../../app/session.tsx');

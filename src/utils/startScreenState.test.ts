@@ -35,6 +35,13 @@ check(
   one.kind === 'continue' && one.primaryLabel === 'Continue (1 word)',
   one.kind === 'continue' ? one.primaryLabel : '',
 );
+
+const emptied = startActions(true, 0);
+check(
+  'emptied deck is Start only',
+  emptied.kind === 'start' && emptied.primaryLabel === 'Start' && emptied.secondaryLabel === null,
+  emptied.primaryLabel,
+);
 check('singular label', wordCountLabel(1) === '1 word' && wordCountLabel(8) === '8 words', wordCountLabel(1));
 
 const eight = startDeckPills(8);

@@ -23,9 +23,13 @@ export function startEmptyMessage(isGender: boolean): string {
   return isGender ? 'No lists with nouns yet' : 'No lists with words yet';
 }
 
-/** Continue is a later step. This button always starts a fresh deck. */
-export function startLaunchLabel(hasSavedDeck: boolean): 'Start' | 'Start New' {
-  return hasSavedDeck ? 'Start New' : 'Start';
+/**
+ * Ids Continue can reopen, in their saved order.
+ * No saved deck, an emptied deck, or a deck with nothing left is not a Continue.
+ */
+export function continueDeckIds(kept: readonly string[] | null | undefined): string[] | null {
+  if (!kept || kept.length === 0) return null;
+  return [...kept];
 }
 
 /** Sizes the learner can pick. Empty when the list is short enough to study whole. */
@@ -79,12 +83,13 @@ export type StartActions =
   | { kind: 'continue'; primaryLabel: string; secondaryLabel: 'Start New' };
 
 export function startActions(hasSavedDeck: boolean, savedDeckWordCount: number): StartActions {
-  if (!hasSavedDeck) {
+  const count = Number.isFinite(savedDeckWordCount) ? Math.max(0, Math.floor(savedDeckWordCount)) : 0;
+  if (!hasSavedDeck || count < 1) {
     return { kind: 'start', primaryLabel: 'Start', secondaryLabel: null };
   }
   return {
     kind: 'continue',
-    primaryLabel: `Continue (${wordCountLabel(savedDeckWordCount)})`,
+    primaryLabel: `Continue (${wordCountLabel(count)})`,
     secondaryLabel: 'Start New',
   };
 }

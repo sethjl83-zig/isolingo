@@ -46,6 +46,24 @@ function frequencySettings(pool: Pool): Record<string, WordFrequencySetting> {
 }
 
 /**
+ * Ids from a saved deck that are still in the list and not paused, in saved order.
+ * Null means there is no saved deck. An empty list is a deck the user emptied.
+ * A saved deck whose ids are all gone or paused counts as no saved deck.
+ */
+export function keptContinuableIds(
+  saved: readonly string[] | null,
+  listIds: readonly string[],
+  pausedIds: readonly string[],
+): string[] | null {
+  if (saved === null) return null;
+  const paused = new Set(pausedIds);
+  const inList = new Set(listIds);
+  const kept = saved.filter(id => inList.has(id) && !paused.has(id));
+  if (saved.length > 0 && kept.length === 0) return null;
+  return kept;
+}
+
+/**
  * Ids from the per-list store that are still in the list and not paused.
  * Null means there is no saved deck. An empty list is a deck the user emptied.
  * A saved deck whose ids are all gone or paused counts as no saved deck.
@@ -57,14 +75,8 @@ export async function loadContinuableDeck(
 ): Promise<string[] | null> {
   try {
     const saved = await getListDeck(language, studyType, pool.id);
-    if (saved === null) return null;
-    const paused = new Set(pool.pausedWordIds ?? []);
-    const inList = new Set(
-      pool.words.map(pw => pw?.item?.id).filter((id): id is string => !!id),
-    );
-    const kept = saved.filter(id => inList.has(id) && !paused.has(id));
-    if (saved.length > 0 && kept.length === 0) return null;
-    return kept;
+    const listIds = pool.words.map(pw => pw?.item?.id).filter((id): id is string => !!id);
+    return keptContinuableIds(saved, listIds, pool.pausedWordIds ?? []);
   } catch {
     return null;
   }
