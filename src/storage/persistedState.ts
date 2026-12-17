@@ -5,7 +5,7 @@ import type { DirectionMode } from '../types/state';
 import { normalizeFrequencySetting } from '../types/state';
 import type { Pool, PoolWord, DefaultPoolIds } from '../types/pool';
 import { EMPTY_DEFAULT_POOL_IDS, generatePoolId, snapToDeckSize } from '../types/pool';
-import { topicKeyForExactCuratedName } from '../components/lists/TopicIcon';
+import { withCuratedTopicKey } from '../utils/curatedTopics';
 
 const STORAGE_KEY = '@isolingo/persisted_state';
 
@@ -174,11 +174,7 @@ function attachCuratedTopicKeys(
 ): Partial<Record<Language, Pool[]>> {
   const next: Partial<Record<Language, Pool[]>> = {};
   for (const [lang, pools] of Object.entries(languagePools)) {
-    next[lang as Language] = (pools ?? []).map(pool => {
-      if (pool.topicKey || pool.createdVia !== 'curated') return pool;
-      const topicKey = topicKeyForExactCuratedName(pool.name);
-      return topicKey ? { ...pool, topicKey } : pool;
-    });
+    next[lang as Language] = (pools ?? []).map(pool => withCuratedTopicKey(pool));
   }
   return next;
 }

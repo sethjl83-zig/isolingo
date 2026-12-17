@@ -34,7 +34,8 @@ for (const key of LIST_TOPIC_KEYS) {
 }
 assert.match(topicIcon, /listIconScale/);
 assert.match(topicIcon, /Ionicons/);
-assert.match(topicIcon, /name="body"/);
+assert.match(topicIcon, /set: 'ionicons'/);
+assert.match(topicIcon, /name: 'body'/);
 
 const choose = fs.readFileSync(new URL('../../../app/select-study-list.tsx', import.meta.url), 'utf8');
 const addWord = fs.readFileSync(new URL('../../../app/add-word.tsx', import.meta.url), 'utf8');

@@ -9,8 +9,6 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import {
-  BASIC_WORDS_KEY,
-  isKnownTopicIcon,
   LIST_ICON_GLYPH,
   listIconScale,
 } from '@/src/components/lists/listTopicIcon';
@@ -72,41 +70,53 @@ const CATEGORY_ICONS: Record<string, CategoryIcon> = {
   },
 };
 
+type VectorTopicIcon =
+  | {
+      set: 'ionicons';
+      name: React.ComponentProps<typeof Ionicons>['name'];
+      color?: string;
+      background?: string;
+    }
+  | {
+      set: 'material-community';
+      name: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+      color?: string;
+      background?: string;
+    };
+
 /** Library icons in the 56 pt circle. Omitted colors use the existing purple. */
-export const VECTOR_TOPIC_ICONS: Record<
-  string,
-  {
-    name: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-    color?: string;
-    background?: string;
-  }
-> = {
-  // Drawn with Ionicons "body", not this community name.
-  body: { name: 'human-male', color: BODY_COLOR, background: BODY_WELL },
-  travel: { name: 'airplane', color: '#4A7FA5', background: '#E9F0F4' },
-  work: { name: 'briefcase', color: '#7A5642', background: '#EFEBE8' },
-  emotions: { name: 'emoticon-happy', color: '#C08448', background: '#F7F0E9' },
-  health: { name: 'heart-pulse', color: '#C4544F', background: '#F8EAEA' },
-  time: { name: 'clock', color: '#1C1C1C', background: '#E4E4E4' },
-  technology: { name: 'laptop', color: '#7A828A', background: '#EFF0F1' },
-  objects: { name: 'cube', color: '#8A6246', background: '#F1ECE9' },
-  shopping: { name: 'cart', color: '#3E8F5A', background: '#E8F2EB' },
-  culture: { name: 'drama-masks', color: '#2E9CB0', background: '#E6F4F7' },
-  leisure: { name: 'party-popper' },
-  connectors: { name: 'link-variant', color: '#6F7378', background: '#EEEEEF' },
+export const VECTOR_TOPIC_ICONS: Record<string, VectorTopicIcon> = {
+  body: { set: 'ionicons', name: 'body', color: BODY_COLOR, background: BODY_WELL },
+  travel: { set: 'material-community', name: 'airplane', color: '#4A7FA5', background: '#E9F0F4' },
+  work: { set: 'material-community', name: 'briefcase', color: '#7A5642', background: '#EFEBE8' },
+  emotions: { set: 'material-community', name: 'emoticon-happy', color: '#C08448', background: '#F7F0E9' },
+  health: { set: 'material-community', name: 'heart-pulse', color: '#C4544F', background: '#F8EAEA' },
+  time: { set: 'material-community', name: 'clock', color: '#1C1C1C', background: '#E4E4E4' },
+  technology: { set: 'material-community', name: 'laptop', color: '#7A828A', background: '#EFF0F1' },
+  objects: { set: 'material-community', name: 'cube', color: '#8A6246', background: '#F1ECE9' },
+  shopping: { set: 'material-community', name: 'cart', color: '#3E8F5A', background: '#E8F2EB' },
+  culture: { set: 'material-community', name: 'drama-masks', color: '#2E9CB0', background: '#E6F4F7' },
+  leisure: { set: 'material-community', name: 'party-popper' },
+  connectors: { set: 'material-community', name: 'link-variant', color: '#6F7378', background: '#EEEEEF' },
+  music: { set: 'ionicons', name: 'musical-note', color: '#1C1C1C', background: '#E4E4E4' },
+  sports: { set: 'material-community', name: 'soccer', color: '#1C1C1C', background: '#E4E4E4' },
+  civics: { set: 'material-community', name: 'bank', color: '#4E5D78', background: '#ECEFF3' },
+  finance: { set: 'material-community', name: 'currency-usd', color: '#1F6B4A', background: '#E6F3EC' },
+  school: { set: 'material-community', name: 'school', color: '#C47A2C', background: '#F8F1E6' },
+  science: { set: 'material-community', name: 'flask', color: '#2A7A72', background: '#E7F4F2' },
 };
 
-function capitalise(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+/** These six turn font padding off so Android centers the glyph. Existing icons are unchanged. */
+const ANDROID_CENTERED_TOPICS = new Set([
+  'music',
+  'sports',
+  'civics',
+  'finance',
+  'school',
+  'science',
+]);
 
-/** Exact original topic title, used only to fill a missing stored key. */
-export function topicKeyForExactCuratedName(name: string): string | undefined {
-  if (name === 'Basic Words') return BASIC_WORDS_KEY;
-  const key = name.charAt(0).toLowerCase() + name.slice(1);
-  if (isKnownTopicIcon(key) && capitalise(key) === name) return key;
-  return undefined;
-}
+export { topicKeyForExactCuratedName } from '@/src/utils/curatedTopics';
 
 function hexAlpha(hex: string, alpha: number) {
   const h = hex.replace('#', '');
@@ -144,18 +154,25 @@ export function TopicIcon({ topicKey, wellSize }: { topicKey: string; wellSize: 
           },
         ]}
       >
-        {topicKey === 'body' ? (
+        {vector.set === 'ionicons' ? (
           <Ionicons
-            name="body"
-            size={LIST_ICON_GLYPH.body * scale}
-            color={vector.color ?? BODY_COLOR}
-            style={[styles.bodyGlyph, { lineHeight: LIST_ICON_GLYPH.bodyLine * scale }]}
+            name={vector.name}
+            size={(vector.name === 'body' ? LIST_ICON_GLYPH.body : LIST_ICON_GLYPH.vector) * scale}
+            color={vector.color ?? (vector.name === 'body' ? BODY_COLOR : palette.primary)}
+            style={
+              vector.name === 'body'
+                ? [styles.bodyGlyph, { lineHeight: LIST_ICON_GLYPH.bodyLine * scale }]
+                : ANDROID_CENTERED_TOPICS.has(topicKey)
+                  ? styles.centeredGlyph
+                  : undefined
+            }
           />
         ) : (
           <MaterialCommunityIcons
             name={vector.name}
             size={LIST_ICON_GLYPH.vector * scale}
             color={vector.color ?? palette.primary}
+            style={ANDROID_CENTERED_TOPICS.has(topicKey) ? styles.centeredGlyph : undefined}
           />
         )}
       </View>
@@ -199,6 +216,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bodyGlyph: {
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+  centeredGlyph: {
     includeFontPadding: false,
     textAlignVertical: 'center',
   },

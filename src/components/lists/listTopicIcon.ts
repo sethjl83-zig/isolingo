@@ -39,6 +39,12 @@ export const LIST_TOPIC_KEYS = [
   'culture',
   'leisure',
   'connectors',
+  'civics',
+  'finance',
+  'music',
+  'school',
+  'science',
+  'sports',
 ] as const;
 
 const KNOWN_TOPIC_KEYS = new Set<string>(LIST_TOPIC_KEYS);

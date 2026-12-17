@@ -1,7 +1,7 @@
 /**
  * SCREEN — STUDY A TOPIC
- * Single-select topic picker. Tapping a topic reuses a list with that exact
- * name, or creates one, then continues.
+ * Single-select topic picker. Tapping a topic reuses a matching list,
+ * or creates one, then continues. Linking Words also matches "Connectors".
  */
 import React, { useRef, useMemo, useCallback, useEffect, useState } from 'react';
 import { getAddListLaunchSource } from './add-list';
@@ -21,48 +21,15 @@ import { generatePoolId } from '@/src/types/pool';
 import { deckSizeForNewList, resolveSingleListLaunch } from '@/src/utils/listDeckLaunch';
 import type { SingleListLaunch } from '@/src/utils/listDeckLaunch';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
-import { BASIC_WORDS_KEY, TopicIcon } from '@/src/components/lists/TopicIcon';
+import { TopicIcon } from '@/src/components/lists/TopicIcon';
 import { LIST_ICON_WELL } from '@/src/components/lists/listTopicIcon';
+import { buildCuratedTopicEntries, findCuratedListToReuse } from '@/src/utils/curatedTopics';
 import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import {
   TOPIC_ADDED_MESSAGE,
   TOPIC_ADDED_PAUSE_MS,
   topicsStillToAdd,
 } from '@/src/utils/availableTopics';
-
-// ── Category config ───────────────────────────────────────────────────────────
-
-/** Regular single-category entries, in spec-defined order. */
-const CURATED_CATEGORIES = [
-  'people',
-  'body',
-  'home',
-  'food',
-  'animals',
-  'nature',
-  'travel',
-  'work',
-  'health',
-  'emotions',
-  'shopping',
-  'time',
-  'objects',
-  'culture',
-  'technology',
-  'leisure',
-  'connectors',
-] as const;
-
-/**
- * The four "basic" sub-categories that are shown as a single combined option.
- * Words in any of these categories are included in the "Basic Words" pool.
- */
-const BASIC_SUBCATEGORIES = new Set([
-  'basic nouns',
-  'basic verbs',
-  'basic adjectives',
-  'basic adverbs',
-]);
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 
@@ -78,10 +45,6 @@ interface CuratedEntry {
   key: string;
   displayName: string;
   words: VocabItem[];
-}
-
-function capitalise(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function openListLaunch(
@@ -144,35 +107,7 @@ export default function CuratedListScreen() {
 
   const entries: CuratedEntry[] = useMemo(() => {
     if (!language) return [];
-    const master = getMasterDataset(language);
-
-    const result: CuratedEntry[] = [];
-
-    const basicWords = master.filter(w =>
-      w.category.some(c => BASIC_SUBCATEGORIES.has(c.toLowerCase())),
-    );
-    result.push({
-      key: BASIC_WORDS_KEY,
-      displayName: 'Basic Words',
-      words: basicWords,
-    });
-
-    const seenKeys = new Set<string>();
-    for (const cat of CURATED_CATEGORIES) {
-      const key = cat.toLowerCase();
-      if (seenKeys.has(key)) continue;
-      seenKeys.add(key);
-      const words = master.filter(w =>
-        w.category.some(c => c.toLowerCase() === key),
-      );
-      result.push({ key, displayName: capitalise(key), words });
-    }
-
-    result.sort((a, b) =>
-      a.displayName.toLocaleLowerCase().localeCompare(b.displayName.toLocaleLowerCase()),
-    );
-
-    return result;
+    return buildCuratedTopicEntries(getMasterDataset(language));
   }, [language]);
 
   const visibleEntries = useMemo(() => {
@@ -219,7 +154,7 @@ export default function CuratedListScreen() {
     pauseCancelled.current = false;
     setPendingKey(entry.key);
     try {
-      const existing = getLanguagePools(language).find(pool => pool.name === entry.displayName);
+      const existing = findCuratedListToReuse(getLanguagePools(language), entry);
       const wordCount = existing ? existing.words.length : entry.words.length;
       let pool = existing;
 
