@@ -10,12 +10,15 @@ import {
   ensureDeckSizes,
   ensureDirectionModes,
   pickStartList,
+  resolveStartListId,
   sessionLaunchParams,
+  sharedDeckFields,
   studyListRowAction,
   writeDirectionMode,
 } from './competencySettings.ts';
 import {
   continueDeckIds,
+  defaultStartDeckSize,
   freshDeckCount,
   snappedDeckSize,
   startActions,
@@ -27,6 +30,12 @@ import {
 import { drawSizedListDeck, eligibleStudyWords, keptContinuableIds, resolveRedrawCount } from './listDeckLaunch.ts';
 import { listDeckKey } from '../storage/listDecks.ts';
 import type { Pool } from '../types/pool.ts';
+
+const oldDeckRoute = '/deck' + '-size';
+const oldDirectionRoute = '/' + 'direction';
+const oldLaunch = 'resolveSingle' + 'ListLaunch';
+const oldPref = 'getDeck' + 'SizePref';
+const oldSaved = 'save' + 'SavedDeck';
 
 const rows: string[] = [];
 function check(name: string, ok: boolean, detail: string) {
@@ -313,18 +322,20 @@ check(
 );
 check(
   'a language with lists opens Start',
-  studyPress.includes("'/start'") && !studyPress.includes('select-study-list') && !studyPress.includes('resolveSingleListLaunch'),
+  studyPress.includes("'/start'") && !studyPress.includes('select-study-list') && !studyPress.includes(oldLaunch),
   'start',
 );
 
 const picker = read('../../app/select-study-list.tsx');
 check(
-  'pick mode returns the list and the old tap still launches',
+  'pick mode returns the list and a normal tap opens Start',
   picker.includes("pick === '1'")
     && picker.includes('rememberStartListPick')
-    && picker.includes('resolveSingleListLaunch')
-    && picker.includes('if (pickMode)'),
-  'pick and launch both present',
+    && picker.includes("pathname: '/start'")
+    && picker.includes('poolId: pool.id')
+    && picker.includes('if (pickMode)')
+    && !picker.includes(oldLaunch),
+  'pick and start',
 );
 
 const start = read('../../app/start.tsx');
@@ -387,11 +398,98 @@ check(
   'session only',
 );
 
-const direction = read('../../app/direction.tsx');
+const candidates = [
+  { id: 'alpha', eligible: true },
+  { id: 'beta', eligible: false },
+  { id: 'gamma', eligible: true },
+];
 check(
-  'the Direction screen reads the competency direction and still saves it',
-  direction.includes('directionForStudy') && direction.includes('setDirectionMode'),
-  'direction screen',
+  'an eligible initial list is selected ahead of the default',
+  resolveStartListId({
+    initialId: 'gamma',
+    initialEligible: true,
+    pools: candidates,
+    defaultIds: ['alpha'],
+    lastStudiedId: 'alpha',
+  }) === 'gamma',
+  'initial list',
+);
+check(
+  'an ineligible or missing initial list is ignored',
+  resolveStartListId({
+    initialId: 'beta',
+    initialEligible: false,
+    pools: candidates,
+    defaultIds: ['alpha'],
+    lastStudiedId: null,
+  }) === 'alpha'
+    && resolveStartListId({
+      initialId: 'missing',
+      initialEligible: false,
+      pools: candidates,
+      defaultIds: [],
+      lastStudiedId: null,
+    }) === 'alpha',
+  'ignored initial list',
+);
+check(
+  'Start applies that initial list only when it is eligible',
+  start.includes('resolveStartListId') && start.includes('initialEligible'),
+  'start param',
+);
+
+const curated = read('../../app/curated-list.tsx');
+const build = read('../../app/build-your-own.tsx');
+check(
+  'a list created from a study mode opens Start with that list',
+  curated.includes("source === 'study_mode'")
+    && curated.includes("pathname: '/start'")
+    && curated.includes('poolId: pool.id')
+    && build.includes("source === 'study_mode'")
+    && build.includes("pathname: '/start'")
+    && build.includes('poolId: pool.id')
+    && !curated.includes(oldDeckRoute)
+    && !build.includes(oldDeckRoute)
+    && !curated.includes(oldDirectionRoute)
+    && !build.includes(oldDirectionRoute),
+  'study mode creation',
+);
+check(
+  'a list created from My Vocabulary returns to My Lists',
+  curated.includes('router.dismiss(2)') && build.includes('router.dismiss(2)'),
+  'my lists return',
+);
+const freshFields = sharedDeckFields(0, false);
+check(
+  'a new list stores no chosen deck size',
+  curated.includes('sharedDeckFields(0, false)')
+    && build.includes('sharedDeckFields(0, false)')
+    && freshFields.deckSizeChosen === false
+    && freshFields.deckSizes?.general_vocab?.deckSizeChosen === false
+    && freshFields.deckSizes?.gender?.deckSizeChosen === false,
+  'unchosen size',
+);
+check(
+  'Start defaults an unchosen longer list to the largest pill',
+  defaultStartDeckSize(40) === 25 && defaultStartDeckSize(12) === 10,
+  'largest pill',
+);
+check(
+  'a new list of 10 or fewer uses every eligible word',
+  freshDeckCount(10, 25) === 10 && freshDeckCount(7, 25) === 7 && freshDeckCount(11, 25) === 10,
+  'short list',
+);
+check(
+  'Deck Options still grows, shrinks, and draws a new deck',
+  session.includes('const growDeckTo')
+    && session.includes('const shrinkDeckTo')
+    && session.includes('deckSizePatch')
+    && session.includes('drawSizedListDeck')
+    && session.includes('saveListDeck')
+    && session.includes('readDeckSize')
+    && !session.includes(oldPref)
+    && !session.includes(oldSaved),
+  'deck options',
 );
 
 console.log(rows.join('\n'));

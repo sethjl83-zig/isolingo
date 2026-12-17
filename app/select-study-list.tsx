@@ -21,7 +21,6 @@ import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
 import type { StudyType } from '@/src/types/state';
 import type { Pool } from '@/src/types/pool';
-import { resolveSingleListLaunch } from '@/src/utils/listDeckLaunch';
 import { rememberStartListPick, studyListRowAction } from '@/src/utils/competencySettings';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 
@@ -81,7 +80,7 @@ export default function SelectStudyListScreen() {
   const navigatingRef = useRef(false);
   const countLabel = isGender ? 'nouns' : 'words';
 
-  const openList = useCallback(async (pool: Pool, disabled: boolean) => {
+  const openList = useCallback((pool: Pool, disabled: boolean) => {
     const action = studyListRowAction({ pickMode, disabled });
     if (action === 'disabled' || navigatingRef.current || !language) return;
     if (action === 'pick') {
@@ -91,27 +90,9 @@ export default function SelectStudyListScreen() {
       return;
     }
     navigatingRef.current = true;
-    try {
-      const launch = await resolveSingleListLaunch(pool, language, studyType);
-      if (launch.screen === 'deck-size') {
-        router.push({
-          pathname: '/deck-size',
-          params: { poolIds: launch.poolIds, totalCount: launch.totalCount },
-        } as never);
-      } else {
-        router.push({
-          pathname: '/direction',
-          params: {
-            poolIds: launch.poolIds,
-            deckSize: launch.deckSize,
-            deckIds: launch.deckIds,
-          },
-        } as never);
-      }
-    } finally {
-      navigatingRef.current = false;
-    }
-  }, [language, studyType, router, pickMode]);
+    router.push({ pathname: '/start', params: { poolId: pool.id } } as never);
+    navigatingRef.current = false;
+  }, [language, router, pickMode]);
 
   const navigation = useNavigation();
 

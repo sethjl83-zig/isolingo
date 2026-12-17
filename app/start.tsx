@@ -18,7 +18,7 @@ import {
   PixelRatio,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
@@ -44,8 +44,8 @@ import {
 import {
   deckSizePatch,
   directionForStudy,
-  pickStartList,
   readDeckSize,
+  resolveStartListId,
   sessionLaunchParams,
   takeStartListPick,
 } from '@/src/utils/competencySettings';
@@ -248,6 +248,8 @@ function DirectionSlider({
 
 export default function StartScreen() {
   const router = useRouter();
+  const { poolId: poolIdParam } = useLocalSearchParams<{ poolId?: string | string[] }>();
+  const initialPoolId = Array.isArray(poolIdParam) ? poolIdParam[0] : poolIdParam;
   const insets = useSafeAreaInsets();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
@@ -315,13 +317,16 @@ export default function StartScreen() {
     const current = ordered.find(pool => pool.id === listIdRef.current);
     const chosen = picked
       ?? (current && eligibleOf(current) > 0 ? current : null);
+    const initialPool = initialPoolId ? ordered.find(pool => pool.id === initialPoolId) : undefined;
     const nextId = chosen
       ? chosen.id
-      : pickStartList(
-          ordered.map(pool => ({ id: pool.id, eligible: eligibleOf(pool) > 0 })),
-          state.defaultPoolIdByLanguage?.[lang] ? [state.defaultPoolIdByLanguage[lang]] : [],
-          state.lastStudiedListIds?.[studyType]?.[lang] ?? null,
-        );
+      : resolveStartListId({
+          initialId: initialPool?.id ?? null,
+          initialEligible: !!initialPool && eligibleOf(initialPool) > 0,
+          pools: ordered.map(pool => ({ id: pool.id, eligible: eligibleOf(pool) > 0 })),
+          defaultIds: state.defaultPoolIdByLanguage?.[lang] ? [state.defaultPoolIdByLanguage[lang]] : [],
+          lastStudiedId: state.lastStudiedListIds?.[studyType]?.[lang] ?? null,
+        });
     const next = nextId ? ordered.find(pool => pool.id === nextId) ?? null : null;
     const count = next ? eligibleOf(next) : 0;
     applyList(next, count);
@@ -338,7 +343,7 @@ export default function StartScreen() {
     return () => {
       cancelled = true;
     };
-  }, [applyList, getLanguagePools, state.defaultPoolIdByLanguage, state.languageSelected, state.lastStudiedListIds, studyType]));
+  }, [applyList, getLanguagePools, initialPoolId, state.defaultPoolIdByLanguage, state.languageSelected, state.lastStudiedListIds, studyType]));
 
   const chooseSize = (size: StartDeckSize) => {
     if (!selected) return;

@@ -28,7 +28,6 @@ import {
 import type { VocabItem } from '@/src/types/vocab';
 import type { Pool } from '@/src/types/pool';
 import { generatePoolId } from '@/src/types/pool';
-import { deckSizeForNewList } from '@/src/utils/listDeckLaunch';
 import { sharedDeckFields } from '@/src/utils/competencySettings';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
 import { useFieldRestore, useKeyboardTab } from '@/src/components/ui/useKeyboardTab';
@@ -287,15 +286,13 @@ export default function BuildYourOwnScreen() {
     if (selectedWords.length === 0) return;
 
     const trimmed = listName.trim() || nextListName(getLanguagePools(language));
-    const wordCount = selectedWords.length;
-    const needsSize = wordCount > 10;
 
     const pool: Pool = {
       id: generatePoolId(),
       name: trimmed,
       language,
       words: selectedWords.map(item => ({ item, frequency: 'normal' })),
-      ...sharedDeckFields(deckSizeForNewList(wordCount), !needsSize),
+      ...sharedDeckFields(0, false),
       createdVia: 'custom',
       pausedWordIds: [],
     };
@@ -304,20 +301,8 @@ export default function BuildYourOwnScreen() {
     clearBuildDraft();
 
     const { source } = getAddListLaunchSource();
-    if (needsSize && source === 'study_mode') {
-      router.replace({
-        pathname: '/deck-size',
-        params: {
-          poolIds: JSON.stringify([pool.id]),
-          totalCount: String(wordCount),
-          fromCreate: '1',
-          afterCreate: 'study',
-        },
-      } as never);
-      return;
-    }
     if (source === 'study_mode') {
-      router.replace('/select-study-list' as never);
+      router.replace({ pathname: '/start', params: { poolId: pool.id } } as never);
     } else {
       router.dismiss(2);
     }

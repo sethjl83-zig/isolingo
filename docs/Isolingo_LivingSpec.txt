@@ -39,17 +39,17 @@ SCREEN FLOW — NEW USER
 Welcome Screen (name entry, confetti animation)
 Dashboard (language dropdown defaults to "Select a language")
 Add List flow (triggered when user taps a study mode with no pools)
-Select Study List screen (tap one list)
-Deck Size screen only when that list has no saved deck and more than 10 eligible words
-Direction Select
+Study a Topic or Build Your Own
+Start for that competency, with the new list already selected
 Study Session
 
 SCREEN FLOW — RETURNING USER
 
 Dashboard
 Tapping General Vocab or Gender opens Start for that competency
-Start draws a fresh deck for one list and opens the study session
-Choose What to Study, Deck Size, and Direction Select remain for Exit Study and for creating a list
+Start continues a saved deck or draws a fresh one, then opens the study session
+Choose What to Study is the list picker opened from Start's list row
+Exit Study still returns to Choose What to Study. Tapping a list there opens Start with that list
 
 
 SCREENS
@@ -81,12 +81,11 @@ If no language is selected, My Vocabulary asks "No language selected" in a confi
 Start Screen
 
 Opened from a dashboard study mode when this language has at least one list. There is no competency toggle. The title is General Vocab or Gender, from the study type already selected. Back is one step, including Android's hardware back. The iOS swipe is the stack's normal back swipe. This screen has no text field, so the keyboard stays down.
-The list row shows the list that will be studied: its topic icon, its name, and its eligible word count, or its eligible noun count in Gender. The row is chosen in this order: the language's default list, then the last list a Start session used for this competency and language, then the first eligible list in name order. A default with nothing eligible for the open competency is skipped for that competency and is not cleared. A stored list that was deleted or has nothing eligible is skipped. Gender needs at least one noun. General Vocab needs at least one word. Paused words are not eligible. If no list is eligible, the row says "No lists with nouns yet" or "No lists with words yet" and Start is off. The row still opens the list picker.
+The list row shows the list that will be studied: its topic icon, its name, and its eligible word count, or its eligible noun count in Gender. A list id on the route is used first when that list still exists and is eligible for this competency. Otherwise the row is chosen in this order: the language's default list, then the last list a Start session used for this competency and language, then the first eligible list in name order. A missing or ineligible route list is ignored. A later pick, or a list that is still eligible when Start is shown again, stays selected. A default with nothing eligible for the open competency is skipped for that competency and is not cleared. A stored list that was deleted or has nothing eligible is skipped. Gender needs at least one noun. General Vocab needs at least one word. Paused words are not eligible. If no list is eligible, the row says "No lists with nouns yet" or "No lists with words yet" and Start is off. The row still opens the list picker.
 Tapping the row opens Choose What to Study in pick mode. Tapping a list there returns that one list to Start and does not start a session. Greyed Gender rows, the ones with no nouns, stay disabled. Back, including Android's hardware back and the iOS swipe, returns to Start with the previous list unchanged. Counts and eligibility refresh when Start is shown again, including after a list is edited.
 The direction slider matches the session slider (Ge, Fr, or Sp with En, and Mixed). It reads and saves the direction for this competency and this language.
 Deck size is separate for each competency. The pills are 10, 15, 20, and 25, and only sizes the eligible words can fill are shown. The pill starts on the size saved for this list and competency, or the largest pill that fits when none was saved. A saved size the list can no longer fill drops to the largest pill that still fits, and that size is saved. Tapping a pill saves it immediately. Ten or fewer eligible words hides the pills and shows "Studying all N words." The deck is then every eligible word. One word uses the singular.
-When this list and competency have a saved deck with at least one word still in the list and not paused, the filled button says Continue (N words) and an outline button below it says Start New. N is that saved deck's remaining words, in the saved order. One word says "1 word". Continue opens that same deck. It does not draw a new one and it does not change the saved deck. It remembers this list as the last one studied, and the session opens in the direction shown on the slider. Start stays underneath. If there is no saved deck, every saved word was removed or paused, or the saved deck is empty, the only button is a filled Start. Start and Start New draw a fresh deck of the chosen size and replace the saved deck for this list and competency. There is no confirmation before that replacement. The deck-size pills, and "Studying all N words." when the list has 10 or fewer eligible words, apply to that fresh deck only. They stay on screen next to Continue, and changing them does not change Continue's count. A General deck and a Gender deck are stored apart, so one never shows as the other's Continue. The buttons refresh when another list is picked and whenever Start is shown again. Gender fresh decks use nouns only. The slider inside the session still changes only that session. On the older Choose What to Study path, an emptied deck still opens Direction with no words.
-Choose What to Study, Direction Select, and Deck Size still work for the paths that open them, including Exit Study and creating a list. Their deck size reads and writes are the size for the current competency. Direction Select reads and writes the direction for the current competency and language, and still updates the single direction preference.
+When this list and competency have a saved deck with at least one word still in the list and not paused, the filled button says Continue (N words) and an outline button below it says Start New. N is that saved deck's remaining words, in the saved order. One word says "1 word". Continue opens that same deck. It does not draw a new one and it does not change the saved deck. It remembers this list as the last one studied, and the session opens in the direction shown on the slider. Start stays underneath. If there is no saved deck, every saved word was removed or paused, or the saved deck is empty, the only button is a filled Start. Start and Start New draw a fresh deck of the chosen size and replace the saved deck for this list and competency. There is no confirmation before that replacement. The deck size pills, and "Studying all N words." when the list has 10 or fewer eligible words, apply to that fresh deck only. They stay on screen next to Continue, and changing them does not change Continue's count. A General deck and a Gender deck are stored apart, so one never shows as the other's Continue. The buttons refresh when another list is picked and whenever Start is shown again. Gender fresh decks use nouns only. The slider inside the session still changes only that session. Creating a list does not choose a deck size. Start shows the pills for a new list, on the largest size the eligible words can fill. A new list of 10 or fewer eligible words uses all of them.
 On an iPhone 16 the layout fits without scrolling, including Continue with the size pills and Continue with "Studying all N words." Smaller phones and larger text scroll, and the buttons stay at the end of that scroll, above the home indicator.
 
 Settings Screen
@@ -127,8 +126,8 @@ Each topic shows its word count for the current language. A topic is hidden when
 Topics with zero words are visible but dimmed and non-tappable
 Tapping one topic continues. There is no multi-select
 If this language already has a list with exactly that topic's name, that list is used. Linking Words also reuses a list named exactly "Connectors". Either way the existing list keeps its name. Otherwise a new list is created with the topic's name, words, and that topic's key. A curated list saved before the key existed gets the key on the next load when its name is still the exact topic title. A list named exactly "Connectors" with no key gets topicKey "connectors" on that same load, and the name stays "Connectors". Linking Words is then hidden, so a second list is not created. A list that already has topicKey "connectors" hides Linking Words the same way. Gender still disables a saved list that has no nouns. It does not change which topics this screen shows.
-Opened from My Lists: the list is saved and the screen returns to My Lists. Deck Size is not shown. More than 10 words leaves the chosen deck size unset, so the first study of that list asks. 10 or fewer words: Deck Size is skipped and the list's deck size is the word count
-Opened from a study mode: more than 10 words and no chosen deck size opens Deck Size once. The choice is saved on the list and no deck is drawn on that screen. It then continues the same way as tapping that list on Choose What to Study. A saved deck opens Direction Select. Otherwise a short list or a list that already has a deck size goes to Direction Select, and an older list with no chosen size asks for Deck Size first
+Opened from My Lists: the list is saved and the screen returns to My Lists after the "Topic added." pause. No deck size is chosen
+Opened from a study mode: the list is saved, then Start opens for the current competency with that list selected. No deck size is chosen. Start shows the size pills, or uses every eligible word when the list has 10 or fewer
 
 Build Your Own Screen
 
@@ -140,51 +139,25 @@ Counter: "Minimum 10 words required" in red until 10 words are selected, then "N
 While the keyboard is open, a tab sits on the top-left edge of the bottom bar. It is about 56 by 28 points, same fill as the bar, purple down chevron, no shadow. Its top and side outline is 1 point of dark gray, #4A4A4F, in light and dark. The top corners stay at 12 points. The bottom edge has no border, so the tab's fill meets the bar with no line across that join. The tap target is that face plus 16 points above it, and 8 points to either side. Tapping the down chevron closes the keyboard. Screen readers hear "Hide keyboard". The list keeps 44 points under the last row, the old 16 points plus the 28-point tab, with the keyboard open or closed, so that row can scroll clear of the tab. The bottom bar drops its home-indicator padding and its top shadow while the keyboard is open, so there is no gray line and no empty gap under the last button. It sits on the keyboard. The screen does not add the top safe-area inset a second time. Dragging the list still dismisses the keyboard. With the keyboard closed, the same tab stays on that edge and shows a purple up chevron. Screen readers hear "Show keyboard". Tapping it focuses the search field, or the name field when that field was focused last and is still on screen. If nothing on this screen has been focused yet, it focuses the search field. The up chevron is hidden while a popup is open, while this screen is not the focused one, and when the screen has no text field on it. It does not wait for the slide to finish, a keyboard event, or a field measurement. The down chevron still shows whenever the keyboard is open, including during those moments. The two chevrons are never on screen together, and the swap does not fade through an empty gap. On iOS the chevron swaps when the keyboard starts to open or close, while the tab keeps riding that animation, and the height drops when the close finishes. On Android the swap waits until the keyboard has opened or closed. Showing or hiding the tab still fades for 150 ms. The up chevron starts its 150 ms fade when the screen is shown, while it is focused and no popup is open. It does not wait for the slide to finish or for a timer. It stays hidden while a popup is open and while the screen is not focused. The bar keeps the bottom inset when the keyboard is closed. The buttons stay in the bar, under the tab. The name step uses the same tab on its confirm bar. That scroll keeps the same 44 points under the summary, and Confirm stays in the bar under the tab. On iOS the bar lifts with the keyboard. On Android the window already shrinks for the keyboard, and the word list does not lift the bar a second time. The name step keeps the Android height behavior it already had. Android Back does not press the tab. Add Existing Word and the study cards do not show the up chevron.
 "Add to My Lists" button active once 10+ words selected
 On confirm: naming screen with default name "List N"
-Created from My Lists: the list is saved and the screen returns to My Lists. Deck Size is not shown. More than 10 words leaves the chosen deck size unset, so the first study of that list asks. 10 or fewer words: Deck Size is skipped and the list's deck size is the word count
-Created from a study mode: more than 10 words opens Deck Size once. The choice is saved on the list and no deck is drawn yet, then the screen goes to Choose What to Study. 10 or fewer words goes straight to Choose What to Study
+Created from My Lists: the list is saved and the screen returns to My Lists. No deck size is chosen
+Created from a study mode: the list is saved and Start opens for the current competency with that list selected. The creation screens are not left underneath. No deck size is chosen
 Add Missing Word sits on the right of the Target/English row, the same place and the same height as on Add Existing Word. The toggle is compact so the button can share that row, and the chips tighten before the button label does. It opens Add Missing Word without the list checklist. That word stays on this screen, already selected, until the list is confirmed. It is saved only in the new pool. The bottom bar keeps only "Select N more words" or "Add to My Lists (N)".
-Returns to My Lists after creation
-If launched from study mode tap: routes to Select Study List after creation
-
 Select Study List Screen
 
 Header: "Choose What to Study"
 Opened from Exit Study, the left control is Home. It pops back to the dashboard with the same back transition the other screens use when going back. On iOS the current screen slides off to the right. On Android it uses that platform's back transition: on Android 13 and later a short fade and a small move to the right, and on earlier Android a fade and a slight shrink. The dashboard is the only screen left, so a back swipe cannot reopen this screen. The back chevron and Android back use that same return when anything other than the dashboard is underneath. When the dashboard is the screen directly underneath, they take one back step. Either way the dashboard is the only screen left. The iOS swipe-back gesture is unchanged
-Shows all pools for the current language. Each row uses the same topic icon as My Lists, in the shared 44-point well. A custom list and a list with no topic key use the book icon. The name stays on one line beside the icon. Tapping one list continues it. A second tap while that open is in progress does nothing
+Shows all pools for the current language. Each row uses the same topic icon as My Lists, in the shared 44-point well. A custom list and a list with no topic key use the book icon. The name stays on one line beside the icon. Opened from Start's list row, tapping a list returns it to Start and does not start a session. Opened any other way, including Exit Study, tapping a list opens Start with that list selected. A second tap while that open is in progress does nothing
 General Vocab: shows total word count per pool
 Gender: shows noun count per pool; pools with zero nouns are greyed out and disabled
-A saved deck for that list and mode is loaded after both modes are brought in line with the list. Ten or fewer eligible words: the saved deck becomes every eligible word, in list order. More than ten, and a deck is already saved: words that are no longer eligible are removed from storage, and new words are not added. A deck longer than the list's chosen size is not cut down. No saved deck is left unset until the first draw. If every remaining id was removed, the stored deck is empty and stays empty
-No saved deck and 10 or fewer eligible words: every eligible word is saved as the deck and Direction Select opens with no size choice
-No saved deck, more than 10 eligible words, and the list already has a deck size from a study-mode creation or Change Deck Size: that size is drawn once and Direction Select opens
-No saved deck and more than 10 eligible words on an older list with no chosen deck size: Deck Size once, then the chosen size is drawn and saved
-
-
-
-Deck Size Screen
-
-Header: "Select deck size"
-Wheel picker showing valid options: 10, 15, 20, 25
-Sizes larger than the list's eligible word count are omitted
-A previously saved size is pre-selected when it still fits. It does not skip this screen when the list has no saved deck and more than 10 eligible words
-Saves chosen size as remembered preference for this list
-On continue: draws that many eligible words, saves them as this list's deck, then opens Direction Select. Opened from Direction Select, it returns there with the new count and saves the size on the list. Opened while creating a list from a study mode, it saves the size and does not draw a deck. Build Your Own then goes to Choose What to Study. Study a Topic then continues into that list's study flow. Creating a list from My Lists does not open this screen
-
-Direction Select Screen
-
-Near the top, two lines that wrap instead of being cut off. Gender: "[List name] · X nouns (Y words total)", then "Current deck: N nouns". General Vocab: "[List name] · Y words", then "Current deck: N words". X is the eligible nouns in the whole list, not paused and with a gender. Y is every word in the list. N is the saved deck, not the list size. When the deck holds every eligible word, the second line is "Current deck: all N nouns" or "Current deck: all N words". A count of 1 says "noun" or "word". Then "Change Deck Size" and "New Deck"
-Change Deck Size is hidden when the list has 10 or fewer eligible words. It redraws and saves the deck at the new size
-New Deck, when the list has more than 10 eligible words, opens a sheet titled "New Deck". The pills are 10, 15, 20, and 25, and only sizes that fit the list are shown. The current deck size starts selected. Draw Deck draws a deck of that size, stores it on the list as the chosen size, saves the deck, and shows "New deck drawn" in the confirmation banner for about 2.5 seconds. Cancel, tapping outside, and Android Back close the sheet. A list of 10 or fewer eligible words skips the sheet and redraws at the current size. This screen has no session, so no words are left out
-Shows actual language names: "[Language] to English", "English to [Language]", "Mixed"
-User selects direction and confirms to start session. The saved deck ids are passed into the session. The list in the summary and the words in the deck are always the same list. When the route's list or deck changes, including when this screen stayed mounted after a cancelled iOS swipe-back, the deck is reset from those params. A saved-deck reload that finds nothing drops any word that is not in the current list. The read waits until a pending save has finished, so it does not bring back the previous deck of that list
 
 Study Session
 
 Infinite loop of flashcards
 Card pool drawn from selected pools combined, subset to deck size, using existing repetition/frequency logic
 A session studies one list. Opening that list loads its per-list, per-mode deck. There is no resume prompt
-When a session starts, that deck’s word ids are still written to the older combination store. Nothing reads that store for launch. Start Over clears both stores
+When a session starts, it writes that list's deck for the current competency. It does not write the older combination store. An existing install still copies that older store into the per-list decks once. Start Over deletes the older key if it is still there
 Remove and Unpause in Vocab Bank, and Pause on the study card, update the stored deck for Gender and for General Vocab. A removed or paused word is deleted from storage, so adding that word back on a longer list does not put it back in the deck. On a list of 10 or fewer eligible words, the deck is every eligible word again, so an unpaused word returns. The session keeps its live deck. Pause writes the stored decks first, then the session saves the deck it is using
-Remove, Replace, and Pause edit the saved deck when the session is one list. Remove takes the word out of the deck and the live session; it stays in the list. Replace swaps in a random eligible word from the same list that is not paused and not already in the deck, or says “No other words are available in this list.” and changes nothing. Pause still pauses the word for both modes, and also takes it out of this mode’s deck. The Direction count is that saved deck’s current size. In a one-list session, Remove or Pause that leaves 1 to 4 words shows “Your Deck Is Small” once, until the deck is back to 5 or more and drops below 5 again. Keep Studying closes it. New Deck redraws at the current size. Words removed in this session, and the words on the card, stay out of that deck unless the list does not have enough other eligible words to fill it. Those words stay in the list. The deck is not made smaller than the list allows. At 0 words, “Your Deck Is Empty” stays up until New Deck or Exit Study. If the list has no eligible words, the only button is Exit Study
+Remove, Replace, and Pause edit the saved deck when the session is one list. Remove takes the word out of the deck and the live session; it stays in the list. Replace swaps in a random eligible word from the same list that is not paused and not already in the deck, or says “No other words are available in this list.” and changes nothing. Pause still pauses the word for both modes, and also takes it out of this mode’s deck. Deck Options reads that saved deck's current size for this competency. In a one-list session, Remove or Pause that leaves 1 to 4 words shows “Your Deck Is Small” once, until the deck is back to 5 or more and drops below 5 again. Keep Studying closes it. New Deck redraws at the current size. Words removed in this session, and the words on the card, stay out of that deck unless the list does not have enough other eligible words to fill it. Those words stay in the list. The deck is not made smaller than the list allows. At 0 words, “Your Deck Is Empty” stays up until New Deck or Exit Study. If the list has no eligible words, the only button is Exit Study
 Card types for V0: Card 1001 (Gender Matching), Card 1002 (Word Relationships), Card 1006 (Production)
 Card distribution: set in Settings under Card Frequency. Recommended is Production 70%, Word Relationships 20%, Gender Matching 10%. The three percentages are chosen independently and saved only when they total 100%. Gender Matching is still Gender mode and mixed direction only. Word Relationships is General Vocab and mixed direction only. When a type cannot appear, the session splits its share across the types that can.
 Card 1001 eligible in mixed mode only, Gender mode only
@@ -245,8 +218,8 @@ Pools (called "lists" in the user interface) are named collections of words per 
 
 Each pool stores: id, name, language, words (with per-word frequency), deckSize (remembered default), createdVia (curated/custom/random), topicKey (Study a Topic only), pausedWordIds
 Multiple pools per language allowed
-Default pools per study type per language stored separately — skips Select Study List screen on return visits
-Deck size is remembered per pool combination (sorted pool IDs as key)
+One default list per language. Start uses it when that list is eligible for the open competency
+Deck size is remembered on the list, separately for each competency
 Frequency settings live on words within pools
 Custom words (from Add Missing Word screen) exist only in the pools they were added to — never in master dataset
 Per-language pool data persists independently — switching languages and back restores all pools
@@ -344,8 +317,10 @@ Stats stored per language in AsyncStorage
 NAVIGATION RULES
 
 study-type.tsx deleted — all references removed
-direction.tsx is the dedicated direction selection screen
-After any list creation flow completes: returns to My Lists (or Select Study List if launched from study mode tap)
+The Direction and Deck Size screens are deleted. Direction is the slider on Start and in the session. Deck size is the pills on Start and Deck Options in the session
+A list created from My Vocabulary returns to My Lists
+A list created from a study mode opens Start with that list selected
+Exit Study still opens Choose What to Study. A row there opens Start with that list
 User always consciously chooses when to start a session
 
 

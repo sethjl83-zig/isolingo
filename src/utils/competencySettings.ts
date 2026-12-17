@@ -152,6 +152,21 @@ export interface StartListCandidate {
  * Default list, then the last list studied, then the first eligible list.
  * A missing or ineligible stored id is skipped.
  */
+/**
+ * An eligible list passed in the route comes first.
+ * Otherwise the default, the last list studied, then the first eligible list.
+ */
+export function resolveStartListId(input: {
+  initialId: string | null;
+  initialEligible: boolean;
+  pools: readonly StartListCandidate[];
+  defaultIds: readonly string[];
+  lastStudiedId: string | null;
+}): string | null {
+  if (input.initialId && input.initialEligible) return input.initialId;
+  return pickStartList(input.pools, input.defaultIds, input.lastStudiedId);
+}
+
 export function pickStartList(
   pools: readonly StartListCandidate[],
   defaultIds: readonly string[],

@@ -1,6 +1,6 @@
 /**
  * Saved deck for one list and one study mode.
- * Launch reads this store. The older combination store is still written, not read.
+ * Launch reads this store. An older install is copied in once. Nothing writes that older store.
  *
  * AsyncStorage key: @isolingo_list_decks
  * Entry key: `${language}:${listId}:${studyType}` — one list id, never a combination.

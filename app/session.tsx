@@ -46,12 +46,9 @@ import {
 } from '@/src/storage/statsStorage';
 import { enrichVocabItemsFromMaster } from '@/src/data';
 import { parsePoolIdsParam } from '@/src/utils/studyLaunch';
-import { saveSavedDeck } from '@/src/storage/savedDecks';
 import { saveListDeck } from '@/src/storage/listDecks';
-import { getDeckSizePref } from '@/src/storage/deckSizePrefs';
-import { addableStudyWords, deckSizePills, drawSizedListDeck, eligibleStudyWords, redrawDeckAvoiding, resolveRedrawCount } from '@/src/utils/listDeckLaunch';
+import { addableStudyWords, deckSizePills, drawSizedListDeck, eligibleStudyWords, redrawDeckAvoiding, resolveRedrawCount, sessionBankIds } from '@/src/utils/listDeckLaunch';
 import { deckSizePatch, directionForStudy, readDeckSize } from '@/src/utils/competencySettings';
-import { sessionBankIds } from '@/src/utils/directionDeck';
 import { loadCardFrequency } from '@/src/storage/cardFrequency';
 import { updateWordStats } from '@/src/types/stats';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
@@ -529,7 +526,7 @@ export default function SessionScreen() {
   }, []);
 
   // ── Pool-derived session vocab ─────────────────────────────────────────────
-  // Pool IDs are passed via navigation params from select-study-list / deck-size.
+  // Pool IDs are passed via navigation params from Start.
 
   const { poolIds: poolIdsParam, deckSize: deckSizeParam, deckIds: deckIdsParam } =
     useLocalSearchParams<{ poolIds?: string; deckSize?: string; deckIds?: string }>();
@@ -617,7 +614,6 @@ export default function SessionScreen() {
     deckSavedRef.current = true;
     const studyType = state.studyTypeSelected ?? 'general_vocab';
     const deckWordIds = baseSessionVocab.vocabBank.map(word => word.id);
-    void saveSavedDeck(language, studyType, poolIds, deckWordIds);
     if (poolIds.length === 1) {
       void saveListDeck(language, studyType, poolIds[0], deckWordIds);
     }
@@ -961,13 +957,7 @@ export default function SessionScreen() {
         sweepX.value = SCREEN_WIDTH;
         sweepOpacity.value = 0;
         try {
-          let requested = readDeckSize(pool, studyType).deckSize;
-          try {
-            const saved = await getDeckSizePref(language, studyType, [pool.id]);
-            if (saved !== null) requested = saved;
-          } catch {
-            // Keep the size stored on the list.
-          }
+          const requested = readDeckSize(pool, studyType).deckSize;
           const eligible = eligibleStudyWords(pool, studyType);
           const count = resolveRedrawCount(requested, eligible.length);
           const excluded = new Set(removedIds);

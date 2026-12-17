@@ -67,14 +67,12 @@ export default function RootLayout() {
             <Stack.Screen name="index" />
             <Stack.Screen name="welcome"   options={{ animation: 'none' }} />
             <Stack.Screen name="dashboard" options={{ animation: 'none' }} />
-            <Stack.Screen name="direction" />
             <Stack.Screen name="my-lists" />
             <Stack.Screen name="add-list" />
             <Stack.Screen name="curated-list" />
             <Stack.Screen name="build-your-own" />
             <Stack.Screen name="select-study-list" />
             <Stack.Screen name="start" />
-            <Stack.Screen name="deck-size" />
             <Stack.Screen name="stats" />
             <Stack.Screen name="settings" />
             <Stack.Screen name="session" />

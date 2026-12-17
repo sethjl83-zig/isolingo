@@ -1,27 +1,12 @@
 /**
- * Decides how to open one list in one study mode.
- * A saved per-list deck is reused. Otherwise a short list becomes the deck.
- * A longer list uses its chosen deck size, or Deck Size when an older list has none.
+ * Draws and stores the deck for one list in one study mode.
+ * Ten or fewer eligible words use the whole list. A longer list uses a chosen size.
  */
 import { snapToDeckSize, type Pool } from '../types/pool';
-import { readDeckSize } from './competencySettings';
 import type { StudyType, WordFrequencySetting } from '../types/state';
 import type { Language, VocabItem } from '../types/vocab';
 import { getListDeck, saveListDeck } from '../storage/listDecks';
 import { selectSessionSubset } from '../engines/repetitionEngine';
-
-export type SingleListLaunch =
-  | {
-      screen: 'direction';
-      poolIds: string;
-      deckSize: string;
-      deckIds: string;
-    }
-  | {
-      screen: 'deck-size';
-      poolIds: string;
-      totalCount: string;
-    };
 
 /** Words that can sit in this mode's deck: not paused, and nouns in Gender mode. */
 export function eligibleStudyWords(pool: Pool, studyType: StudyType): VocabItem[] {
@@ -244,58 +229,25 @@ export function takeAddedWordsNote(): string | null {
   return note;
 }
 
-export async function resolveSingleListLaunch(
-  pool: Pool,
-  language: Language,
-  studyType: StudyType,
-): Promise<SingleListLaunch> {
-  const poolIds = JSON.stringify([pool.id]);
-  await syncListDecks(language, pool);
-  const continued = await loadContinuableDeck(pool, language, studyType);
-  if (continued !== null) {
-    return {
-      screen: 'direction',
-      poolIds,
-      deckSize: String(continued.length),
-      deckIds: JSON.stringify(continued),
-    };
-  }
-
-  const eligible = eligibleStudyWords(pool, studyType);
-  const remembered = readDeckSize(pool, studyType);
-  if (eligible.length > 10 && !(remembered.deckSizeChosen && remembered.deckSize > 0)) {
-    return {
-      screen: 'deck-size',
-      poolIds,
-      totalCount: String(eligible.length),
-    };
-  }
-
-  if (eligible.length > 10) {
-    const deckIds = drawSizedListDeck(
-      pool,
-      studyType,
-      resolveRedrawCount(remembered.deckSize, eligible.length),
-    );
-    if (deckIds.length > 0) {
-      await saveListDeck(language, studyType, pool.id, deckIds);
+/**
+ * Deck ids the session keeps for an explicit deck.
+ * An id is kept only when it is in one of the selected lists and not paused.
+ */
+export function sessionBankIds(
+  pools: readonly { id: string; pausedWordIds?: readonly string[]; words: readonly { item?: { id?: string } }[] }[],
+  poolIds: readonly string[],
+  deckIds: readonly string[],
+): string[] {
+  const selected = new Set(poolIds);
+  const inLists = new Set<string>();
+  for (const pool of pools) {
+    if (!selected.has(pool.id)) continue;
+    const paused = new Set(pool.pausedWordIds ?? []);
+    for (const word of pool.words) {
+      const id = word?.item?.id;
+      if (!id || paused.has(id)) continue;
+      inLists.add(id);
     }
-    return {
-      screen: 'direction',
-      poolIds,
-      deckSize: String(deckIds.length),
-      deckIds: JSON.stringify(deckIds),
-    };
   }
-
-  const deckIds = eligible.map(word => word.id);
-  if (deckIds.length > 0) {
-    await saveListDeck(language, studyType, pool.id, deckIds);
-  }
-  return {
-    screen: 'direction',
-    poolIds,
-    deckSize: String(deckIds.length),
-    deckIds: JSON.stringify(deckIds),
-  };
+  return deckIds.filter(id => inLists.has(id));
 }
