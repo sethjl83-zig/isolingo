@@ -12,6 +12,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useNavigation } from 'expo-router';
+import { openStart } from '@/src/navigation/returnToStart';
 import { Colors, GenderColors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
@@ -302,11 +303,11 @@ export default function BuildYourOwnScreen() {
 
     const { source } = getAddListLaunchSource();
     if (source === 'study_mode') {
-      router.replace({ pathname: '/start', params: { poolId: pool.id } } as never);
+      openStart(navigation, pool.id);
     } else {
       router.dismiss(2);
     }
-  }, [language, masterWords, selectedIds, newWords, listName, getLanguagePools, createPool, router]);
+  }, [language, masterWords, selectedIds, newWords, listName, getLanguagePools, createPool, navigation, router]);
 
   useAndroidBackHandler(
     useCallback(() => {

@@ -4,7 +4,7 @@
  * The list, direction, and deck size are the real saved values.
  * Continue reopens the saved deck. Start draws a fresh one.
  */
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -18,7 +18,13 @@ import {
   PixelRatio,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { goHome } from '@/src/navigation/goHome';
+import {
+  interceptStartRemoval,
+  leaveStart,
+  planStartBack,
+} from '@/src/navigation/returnToStart';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
@@ -248,6 +254,7 @@ function DirectionSlider({
 
 export default function StartScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { poolId: poolIdParam } = useLocalSearchParams<{ poolId?: string | string[] }>();
   const initialPoolId = Array.isArray(poolIdParam) ? poolIdParam[0] : poolIdParam;
   const insets = useSafeAreaInsets();
@@ -352,7 +359,7 @@ export default function StartScreen() {
   };
 
   const openPicker = () => {
-    router.push({ pathname: '/select-study-list', params: { pick: '1' } } as never);
+    router.push('/select-study-list' as never);
   };
 
   const continueSaved = () => {
@@ -394,8 +401,19 @@ export default function StartScreen() {
   };
 
   const goBack = useCallback(() => {
-    router.back();
-  }, [router]);
+    leaveStart(navigation);
+  }, [navigation]);
+
+  useEffect(() => {
+    return navigation.addListener('beforeRemove', (event) => {
+      const action = event.data.action as { type?: string };
+      const stack = navigation.getState();
+      const plan = planStartBack(stack?.routes ?? [], stack?.index ?? 0);
+      if (!interceptStartRemoval(action.type ?? '', plan)) return;
+      event.preventDefault();
+      goHome(navigation);
+    });
+  }, [navigation]);
 
   useAndroidBackHandler(useCallback(() => {
     goBack();

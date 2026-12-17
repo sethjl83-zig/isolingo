@@ -13,9 +13,15 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { CommonActions, useNavigation } from '@react-navigation/native';
+import { useLocalSearchParams } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
 import { goHome } from '@/src/navigation/goHome';
+import {
+  applyStackPlan,
+  exitToStart,
+  interceptSessionRemoval,
+  planExitToStart,
+} from '@/src/navigation/returnToStart';
 import { Colors, GenderColors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
@@ -464,7 +470,6 @@ function getCardKey(card: CardData, index: number): string {
 }
 
 export default function SessionScreen() {
-  const router = useRouter();
   const navigation = useNavigation();
   const { state, recordCardResult, incrementCardIndex, getLanguagePools, updatePool } = useAppContext();
   const scheme = useColorScheme() ?? 'light';
@@ -1072,39 +1077,19 @@ export default function SessionScreen() {
   }, [language, poolIds, currentCard, state.studyTypeSelected, getLanguagePools, getSessionVocab, markWordsRemoved, persistSingleListDeck, getSessionDeckIds, updatePool]);
 
   const handleExit = useCallback(() => {
-    const exitTarget = {
-      pathname: '/select-study-list' as const,
-      params: { fromExit: '1' },
-    };
-    const state = navigation.getState();
-    const listIndex = state?.routes.findIndex(route => route.name === 'select-study-list') ?? -1;
+    exitToStart(navigation, poolIds[0] ?? null);
+  }, [navigation, poolIds]);
 
-    if (!state || listIndex < 0 || listIndex >= state.index) {
-      router.replace(exitTarget);
-      return;
-    }
-
-    // Choose What to Study is already underneath. Return to that one screen
-    // instead of stacking a second copy on top of the session.
-    navigation.dispatch(stackState => {
-      const index = stackState.routes.findIndex(route => route.name === 'select-study-list');
-      const kept = index >= 0 ? stackState.routes[index] : undefined;
-      const routes = kept
-        ? [
-            ...stackState.routes.slice(0, index),
-            { ...kept, params: { ...kept.params, fromExit: '1' } },
-          ]
-        : [
-            ...stackState.routes.slice(0, stackState.index),
-            { name: 'select-study-list', params: { fromExit: '1' } },
-          ];
-      return CommonActions.reset({
-        ...stackState,
-        routes,
-        index: routes.length - 1,
-      });
+  useEffect(() => {
+    return navigation.addListener('beforeRemove', (event) => {
+      const action = event.data.action as { type?: string };
+      const stack = navigation.getState();
+      const plan = planExitToStart(stack?.routes ?? [], stack?.index ?? 0, poolIds[0] ?? null);
+      if (!interceptSessionRemoval(action.type ?? '', plan)) return;
+      event.preventDefault();
+      applyStackPlan(navigation, plan);
     });
-  }, [navigation, router]);
+  }, [navigation, poolIds]);
 
   const showDeckResult = useCallback((text: string) => {
     showConfirmation(text);

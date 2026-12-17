@@ -121,10 +121,9 @@ check(
 
 check(
   'picker returns a list without launching',
-  studyListRowAction({ pickMode: true, disabled: false }) === 'pick'
-    && studyListRowAction({ pickMode: false, disabled: false }) === 'launch'
-    && studyListRowAction({ pickMode: true, disabled: true }) === 'disabled',
-  'pick / launch / disabled',
+  studyListRowAction({ disabled: false }) === 'pick'
+    && studyListRowAction({ disabled: true }) === 'disabled',
+  'pick / disabled',
 );
 
 const copied = ensureDeckSizes(pool({ id: 'old', deckSize: 20, deckSizeChosen: true }));
@@ -328,14 +327,13 @@ check(
 
 const picker = read('../../app/select-study-list.tsx');
 check(
-  'pick mode returns the list and a normal tap opens Start',
-  picker.includes("pick === '1'")
-    && picker.includes('rememberStartListPick')
-    && picker.includes("pathname: '/start'")
-    && picker.includes('poolId: pool.id')
-    && picker.includes('if (pickMode)')
+  'the picker returns the tapped list and back does not',
+  picker.includes('rememberStartListPick')
+    && picker.includes('router.back()')
+    && !picker.includes("pathname: '/start'")
+    && !picker.includes('fromExit')
     && !picker.includes(oldLaunch),
-  'pick and start',
+  'pick only',
 );
 
 const start = read('../../app/start.tsx');
@@ -443,11 +441,9 @@ const build = read('../../app/build-your-own.tsx');
 check(
   'a list created from a study mode opens Start with that list',
   curated.includes("source === 'study_mode'")
-    && curated.includes("pathname: '/start'")
-    && curated.includes('poolId: pool.id')
+    && curated.includes('openStart(navigation, pool.id)')
     && build.includes("source === 'study_mode'")
-    && build.includes("pathname: '/start'")
-    && build.includes('poolId: pool.id')
+    && build.includes('openStart(navigation, pool.id)')
     && !curated.includes(oldDeckRoute)
     && !build.includes(oldDeckRoute)
     && !curated.includes(oldDirectionRoute)

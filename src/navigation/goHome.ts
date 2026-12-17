@@ -20,24 +20,6 @@ export type HomePlan =
   | { kind: 'pop'; route: HomeRoute }
   | { kind: 'replace-root' };
 
-/**
- * Choose What to Study's back control. A single pop when the dashboard is
- * the screen directly underneath. Otherwise the same full return as Home,
- * so creation screens between them are not left on the stack.
- */
-export function planStudyListBack(routes: readonly HomeRoute[], index: number): 'back' | 'home' {
-  if (routes.length === 0) return 'home';
-  const current = Math.max(0, Math.min(index, routes.length - 1));
-  const previous = current > 0 ? routes[current - 1] : undefined;
-  if (
-    previous?.name === DASHBOARD_ROUTE_NAME
-    && current === routes.length - 1
-  ) {
-    return 'back';
-  }
-  return 'home';
-}
-
 export function planGoHome(routes: readonly HomeRoute[], index: number): HomePlan {
   if (routes.length === 0) return { kind: 'replace-root' };
 

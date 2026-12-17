@@ -10,7 +10,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { openStart } from '@/src/navigation/returnToStart';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
@@ -48,6 +49,7 @@ interface CuratedEntry {
 
 export default function CuratedListScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { state, isReady, getLanguagePools, createPool, updatePool } = useAppContext();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
@@ -94,11 +96,11 @@ export default function CuratedListScreen() {
   const continueWithList = useCallback((pool: Pool) => {
     const { source } = getAddListLaunchSource();
     if (source === 'study_mode') {
-      router.push({ pathname: '/start', params: { poolId: pool.id } } as never);
+      openStart(navigation, pool.id);
       return;
     }
     router.dismiss(2);
-  }, [router]);
+  }, [navigation, router]);
 
   const waitForAddedPause = useCallback(() => {
     return new Promise<void>(resolve => {

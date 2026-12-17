@@ -185,11 +185,10 @@ export function pickStartList(
 }
 
 export function studyListRowAction(options: {
-  pickMode: boolean;
   disabled: boolean;
-}): 'disabled' | 'pick' | 'launch' {
+}): 'disabled' | 'pick' {
   if (options.disabled) return 'disabled';
-  return options.pickMode ? 'pick' : 'launch';
+  return 'pick';
 }
 
 export function sessionLaunchParams(poolId: string, deckIds: readonly string[]) {

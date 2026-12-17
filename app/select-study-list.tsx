@@ -1,19 +1,14 @@
 /**
  * SCREEN — SELECT STUDY LIST
- * Shown after tapping a study-mode button on the Dashboard when pools already
- * exist. Tapping one list continues that list's saved deck, or opens
- * Deck Size when the list has no saved deck and more than 10 eligible words.
- *
- * Back always returns to the Dashboard (not to intermediate creation screens).
+ * The list picker opened from Start's list row.
+ * Tapping a row returns that list to Start. Back pops to Start.
  */
 import React, { useMemo, useRef, useCallback } from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useNavigation } from '@react-navigation/native';
-import { goHome, planStudyListBack } from '@/src/navigation/goHome';
+import { useRouter } from 'expo-router';
 import { TopicIcon } from '@/src/components/lists/TopicIcon';
 import { LIST_ICON_WELL, listRowTopicKey } from '@/src/components/lists/listTopicIcon';
 import { Colors } from '@/constants/theme';
@@ -47,9 +42,6 @@ function countNouns(pool: Pool): number {
 
 export default function SelectStudyListScreen() {
   const router = useRouter();
-  const { fromExit, pick } = useLocalSearchParams<{ fromExit?: string | string[]; pick?: string | string[] }>();
-  const showHome = fromExit === '1' || (Array.isArray(fromExit) && fromExit.includes('1'));
-  const pickMode = pick === '1' || (Array.isArray(pick) && pick.includes('1'));
   const { state, getLanguagePools } = useAppContext();
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
@@ -81,38 +73,16 @@ export default function SelectStudyListScreen() {
   const countLabel = isGender ? 'nouns' : 'words';
 
   const openList = useCallback((pool: Pool, disabled: boolean) => {
-    const action = studyListRowAction({ pickMode, disabled });
+    const action = studyListRowAction({ disabled });
     if (action === 'disabled' || navigatingRef.current || !language) return;
-    if (action === 'pick') {
-      navigatingRef.current = true;
-      rememberStartListPick(pool.id);
-      router.back();
-      return;
-    }
     navigatingRef.current = true;
-    router.push({ pathname: '/start', params: { poolId: pool.id } } as never);
-    navigatingRef.current = false;
-  }, [language, router, pickMode]);
-
-  const navigation = useNavigation();
+    rememberStartListPick(pool.id);
+    router.back();
+  }, [language, router]);
 
   const handleBack = useCallback(() => {
-    if (pickMode) {
-      router.back();
-      return;
-    }
-    const state = navigation.getState();
-    const plan = planStudyListBack(state?.routes ?? [], state?.index ?? 0);
-    if (plan === 'back') {
-      router.back();
-      return;
-    }
-    goHome(navigation);
-  }, [navigation, router, pickMode]);
-
-  const handleHome = useCallback(() => {
-    goHome(navigation);
-  }, [navigation]);
+    router.back();
+  }, [router]);
 
   useAndroidBackHandler(
     useCallback(() => {
@@ -130,16 +100,6 @@ export default function SelectStudyListScreen() {
           </Text>
         </View>
         <View style={styles.headerRow} pointerEvents="box-none">
-        {showHome ? (
-          <TouchableOpacity
-            onPress={handleHome}
-            hitSlop={12}
-            accessibilityLabel="Home"
-            style={styles.headerControl}
-          >
-            <Text style={styles.homeLink}>Home</Text>
-          </TouchableOpacity>
-        ) : (
           <TouchableOpacity
             onPress={handleBack}
             hitSlop={8}
@@ -148,7 +108,6 @@ export default function SelectStudyListScreen() {
           >
             <Image source={backChevron} style={styles.backIcon} accessibilityIgnoresInvertColors />
           </TouchableOpacity>
-        )}
         </View>
       </View>
 
@@ -241,12 +200,6 @@ const styles = StyleSheet.create({
     width: 17,
     height: 17,
     transform: [{ rotate: '-90deg' }],
-  },
-  homeLink: {
-    fontFamily: HomeFonts.interMedium,
-    fontWeight: 'normal',
-    fontSize: 18,
-    color: '#5E51A4',
   },
   screenTitle: {
     textAlign: 'center',

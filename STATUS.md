@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-17: Exit Study, Android back, and the iOS swipe from a session return to Start. Home still returns to the dashboard. A list created from a study mode leaves the dashboard under Start. Choose What to Study is only the list picker. The Start screen flow is complete.
 - 2026-12-17: Direction and Deck Size are gone. Dashboard, a new list from a study mode, and Choose What to Study all open Start. Start can open on a chosen list. A new list does not pick a deck size. Exit Study is unchanged. Next: step 6, back and Exit Study.
 - 2026-12-17: Set as Default is one list per language, shared by General Vocab and Gender. Older per-competency defaults are migrated once. Start pre-selects that list. My Lists no longer asks which study mode.
 - 2026-12-17: Start shows Continue (N words) when this list and competency have a saved deck with words left. Continue reopens that deck. Start New still draws a fresh one. An emptied deck shows Start only.
