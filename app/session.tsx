@@ -3,7 +3,7 @@
  * Infinite study loop: generates cards, delivers them, updates repetition state.
  */
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { View, Text, Image, StyleSheet, ActivityIndicator, Dimensions, Modal, ScrollView, TouchableOpacity, BackHandler, Keyboard, PixelRatio } from 'react-native';
+import { View, Text, Image, StyleSheet, ActivityIndicator, Dimensions, ScrollView, TouchableOpacity, BackHandler, Keyboard, PixelRatio } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import Animated, {
@@ -39,6 +39,7 @@ import Card1006 from '@/src/components/cards/Card1006';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
 import StudyButton from '@/src/components/ui/StudyButton';
 import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
+import SheetHost from '@/src/components/ui/SheetHost';
 import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import { SessionWordMgmtProvider } from '@/src/context/SessionWordMgmtContext';
 import { WordMgmtConfirmHost } from '@/src/components/ui/WordMgmtStrip';
@@ -95,14 +96,8 @@ function DeckNoticeDialog({
   const blocking = notice !== 'small';
   const wordLabel = wordCount === 1 ? 'word' : 'words';
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      onRequestClose={blocking ? () => {} : onKeep}
-    >
-      <View style={styles.modalFrame}>
-        <CenteredOverlay inModal closesKeyboard onBackdropPress={blocking ? undefined : onKeep}>
+    <SheetHost visible onRequestClose={blocking ? () => {} : onKeep}>
+        <CenteredOverlay closesKeyboard onBackdropPress={blocking ? undefined : onKeep}>
             {notice === 'no-words' ? (
               <Text style={styles.dialogMessage}>
                 This list has no words available. Add words in My Lists.
@@ -142,8 +137,7 @@ function DeckNoticeDialog({
               ) : null}
             </View>
         </CenteredOverlay>
-      </View>
-    </Modal>
+    </SheetHost>
   );
 }
 
@@ -1506,7 +1500,6 @@ const styles = StyleSheet.create({
     color: '#5E51A4',
   },
 
-  modalFrame: { flex: 1 },
   dialogCopy: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },
   dialogTitle: {
     fontFamily: HomeFonts.interSemiBold,

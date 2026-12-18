@@ -1,9 +1,10 @@
 import React from 'react';
-import { Modal, View, Text, Pressable, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Pressable, TouchableOpacity, StyleSheet } from 'react-native';
 
 import { HomeFonts } from '@/constants/homeFonts';
 import type { WordFrequencyTarget } from './WordFrequencyModal';
 import CenteredOverlay from './CenteredOverlay';
+import SheetHost from './SheetHost';
 
 interface Props {
   visible: boolean;
@@ -21,14 +22,8 @@ export default function WordPickerModal({
   onDismiss,
 }: Props) {
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={onDismiss}
-    >
-      <View style={styles.frame}>
-      <CenteredOverlay onBackdropPress={onDismiss} inModal closesKeyboard>
+    <SheetHost visible={visible} onRequestClose={onDismiss}>
+      <CenteredOverlay onBackdropPress={onDismiss} closesKeyboard>
           <Text style={styles.title}>{title}</Text>
 
           <View style={styles.options}>
@@ -48,13 +43,11 @@ export default function WordPickerModal({
             <Text style={styles.cancelLabel}>Cancel</Text>
           </Pressable>
       </CenteredOverlay>
-      </View>
-    </Modal>
+    </SheetHost>
   );
 }
 
 const styles = StyleSheet.create({
-  frame: { flex: 1 },
   title: {
     fontFamily: HomeFonts.interSemiBold,
     fontSize: 22,

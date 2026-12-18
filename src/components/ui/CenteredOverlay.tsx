@@ -14,10 +14,12 @@ import { getKeyboardInset, getRestingWindowHeight, noteRestingWindowHeight, subs
 import {
   OVERLAY_EDGE,
   POPUP_FADE_MS,
+  POPUP_KEYBOARD_WAIT_MS,
   clampLockedPopupTop,
   overlayBand,
   overlayFrameForPopup,
   placePopup,
+  placesOnFullWindow,
   popupReady,
   type PopupSnapshot,
 } from './overlayPlacement';
@@ -54,6 +56,7 @@ type Lock = {
   windowHeight: number;
   screenHeight: number;
   keyboardHeight: number;
+  fullWindow: boolean;
 };
 
 /**
@@ -61,8 +64,10 @@ type Lock = {
  * size, the safe area, and the keyboard height it needs are known. It then
  * fades in at that position and does not move. A shorter window only shifts
  * it enough to stay on screen. A sheet that leaves the keyboard open uses the
- * keyboard height from when that position was taken. A sheet that closes the
- * keyboard centers on the full screen. A plain view, never a Modal.
+ * keyboard height from when that position was taken. If no keyboard report
+ * arrives, that sheet reveals itself on the full window after a short wait.
+ * A sheet that closes the keyboard centers on the full screen. While the card
+ * is hidden it does not take touches. A plain view, never a Modal.
  */
 export default function CenteredOverlay({
   children,
@@ -94,8 +99,16 @@ export default function CenteredOverlay({
   const opacity = useRef(new Animated.Value(0)).current;
   const fadeStarted = useRef(false);
   const keyboard = useSyncExternalStore(subscribeKeyboardInset, getKeyboardInset, getKeyboardInset);
+  const keyboardKnown = keyboard.measured || keyboard.height > 0;
+  const [keyboardWaitExpired, setKeyboardWaitExpired] = useState(false);
   const screenHeight = Dimensions.get('screen').height;
   const pinned = header != null || footer != null;
+
+  useEffect(() => {
+    if (closesKeyboard || keyboardKnown) return;
+    const id = setTimeout(() => setKeyboardWaitExpired(true), POPUP_KEYBOARD_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [closesKeyboard, keyboardKnown]);
 
   useEffect(() => {
     syncKeyboardInset();
@@ -169,7 +182,8 @@ export default function CenteredOverlay({
     windowHeight,
     restingWindowHeight: getRestingWindowHeight(),
     keyboardHeight: keyboard.height,
-    keyboardKnown: keyboard.measured || keyboard.height > 0,
+    keyboardKnown,
+    keyboardWaitExpired,
     insetTop,
     insetBottom,
     insetsKnown,
@@ -179,6 +193,7 @@ export default function CenteredOverlay({
     frameKnown,
     windowSettled,
   };
+  const fullWindowNow = placesOnFullWindow(snapshot);
   if (lock.current == null && popupReady(snapshot)) {
     const placed = placePopup(snapshot);
     lock.current = {
@@ -186,13 +201,15 @@ export default function CenteredOverlay({
       cardHeight: placed.cardHeight,
       insetTop,
       insetBottom,
-      frameY: closesKeyboard ? 0 : frameY,
+      frameY: fullWindowNow ? 0 : frameY,
       windowHeight: placed.windowHeight,
       screenHeight,
-      keyboardHeight: closesKeyboard ? 0 : keyboard.height,
+      keyboardHeight: fullWindowNow ? 0 : keyboard.height,
+      fullWindow: fullWindowNow,
     };
   }
   const locked = lock.current;
+  const fullWindow = locked?.fullWindow ?? fullWindowNow;
   const placedNow = locked ? null : placePopup(snapshot);
   const displayTop = locked
     ? clampLockedPopupTop({
@@ -203,10 +220,10 @@ export default function CenteredOverlay({
         insetBottom: locked.insetBottom,
       })
     : placedNow?.top ?? 0;
-  const displayFrameY = locked ? locked.frameY : closesKeyboard ? 0 : frameY;
+  const displayFrameY = locked ? locked.frameY : fullWindow ? 0 : frameY;
   const paddingTop = Math.max(0, displayTop - displayFrameY);
   const layout = overlayFrameForPopup({
-    closesKeyboard,
+    closesKeyboard: fullWindow,
     screenHeight,
     windowHeight,
     restingWindowHeight: getRestingWindowHeight(),
@@ -217,10 +234,10 @@ export default function CenteredOverlay({
   });
   const openBand = overlayBand({
     screenHeight: locked ? locked.screenHeight : screenHeight,
-    windowHeight: locked ? locked.windowHeight : closesKeyboard ? layout.windowHeight : windowHeight,
+    windowHeight: locked ? locked.windowHeight : fullWindow ? layout.windowHeight : windowHeight,
     insetTop: locked ? locked.insetTop : insetTop,
     insetBottom: locked ? locked.insetBottom : insetBottom,
-    keyboardHeight: locked ? locked.keyboardHeight : closesKeyboard ? 0 : snapshot.keyboardHeight,
+    keyboardHeight: locked ? locked.keyboardHeight : fullWindow ? 0 : snapshot.keyboardHeight,
   });
   // The room is the band from when the position was taken. A later keyboard
   // height does not enlarge it. A shorter live window can only shrink it.
@@ -255,7 +272,7 @@ export default function CenteredOverlay({
         style={[
           styles.center,
           { justifyContent: 'flex-start' },
-          closesKeyboard
+          fullWindow
             ? { position: 'absolute', top: 0, left: 0, right: 0, height: targetWindow }
             : null,
           { paddingTop },

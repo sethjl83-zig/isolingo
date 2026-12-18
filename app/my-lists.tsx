@@ -121,6 +121,7 @@ export default function MyListsScreen() {
 
   const renderPool = ({ item: pool }: { item: Pool }) => {
     const isDefault = defaultList?.id === pool.id;
+    const wordCount = Array.isArray(pool.words) ? pool.words.length : 0;
     return (
       <View style={styles.cardShadow}>
         <View style={[styles.poolCard, { borderColor: palette.listCardBorder }]}>
@@ -135,8 +136,8 @@ export default function MyListsScreen() {
                 {pool.name}
               </Text>
               <Text style={styles.poolMeta}>
-                {pool.words.length}{' '}
-                {pool.words.length === 1 ? 'word' : 'words'}
+                {wordCount}{' '}
+                {wordCount === 1 ? 'word' : 'words'}
               </Text>
               {isDefault && (
                 <View style={styles.badgeRow}>

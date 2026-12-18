@@ -285,6 +285,27 @@ const fullTop = fullScreen.top
 fullScreen = stepPopup(fullScreen, { type: 'keyboard', height: 336 })
 assert.equal(fullScreen.top, fullTop, 'a keyboard event does not move a close-keyboard sheet')
 
+let waited = beginPopup(snap({
+  ...measured,
+  keyboardWaitExpired: true,
+  keyboardKnown: false,
+  insetsKnown: true,
+}))
+assert.equal(waited.locked, true, 'no keyboard report after the wait shows the sheet')
+assert.equal(waited.top, fullTop, 'the wait uses the full-window center')
+
+let keyboardAlreadyUp = beginPopup(snap({
+  ...measured,
+  keyboardWaitExpired: true,
+  keyboardKnown: true,
+  keyboardHeight: 291,
+  insetsKnown: true,
+}))
+assert.equal(keyboardAlreadyUp.locked, true, 'a known keyboard does not wait')
+assert.equal(keyboardAlreadyUp.top, openTop, 'a known keyboard still places above it')
+keyboardAlreadyUp = stepPopup(keyboardAlreadyUp, { type: 'keyboard', height: 0 })
+assert.equal(keyboardAlreadyUp.top, openTop, 'a later keyboard change does not move a locked sheet')
+
 let androidShort = beginPopup(snap({
   ...measured,
   closesKeyboard: true,
@@ -353,4 +374,14 @@ const overlaySource = fs.readFileSync(
 )
 assert.equal(overlaySource.includes('useNativeDriver: true'), true)
 assert.equal(overlaySource.includes('POPUP_FADE_MS'), true)
+assert.equal(overlaySource.includes('POPUP_KEYBOARD_WAIT_MS'), true)
+assert.equal(overlaySource.includes("pointerEvents={revealed ? 'box-none' : 'none'}"), true)
 assert.equal(overlaySource.includes("new Animated.Value(0)"), true)
+
+const dashboardSource = fs.readFileSync(
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../app/dashboard.tsx'),
+  'utf8',
+)
+assert.equal(dashboardSource.includes('<Modal'), false, 'the language sheet is not a native modal')
+assert.equal(dashboardSource.includes('closesKeyboard'), true)
+assert.equal(dashboardSource.includes('<SheetHost'), true)

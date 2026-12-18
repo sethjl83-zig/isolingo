@@ -23,7 +23,15 @@ export async function resolve(specifier, context, nextResolve) {
     try {
       return withJsonType(await nextResolve(`${spec}.ts`, context))
     } catch {
-      return withJsonType(await nextResolve(`${spec}/index.ts`, context))
+      try {
+        return withJsonType(await nextResolve(`${spec}.tsx`, context))
+      } catch {
+        try {
+          return withJsonType(await nextResolve(`${spec}/index.ts`, context))
+        } catch {
+          return withJsonType(await nextResolve(`${spec}/index.tsx`, context))
+        }
+      }
     }
   }
 }

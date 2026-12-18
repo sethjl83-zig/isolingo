@@ -9,6 +9,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import {
+  BASIC_WORDS_KEY,
   LIST_ICON_GLYPH,
   listIconScale,
 } from '@/src/components/lists/listTopicIcon';

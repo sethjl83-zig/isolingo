@@ -80,6 +80,12 @@ check(
   eligibleStudyWords(verbs, 'general_vocab').length === 1,
   String(eligibleStudyWords(verbs, 'general_vocab').length),
 );
+check(
+  'a missing word list counts as empty and drops nothing that is present',
+  eligibleStudyWords({ ...verbs, words: undefined as never }, 'general_vocab').length === 0
+    && eligibleStudyWords(verbs, 'general_vocab').length === 1,
+  'missing words',
+);
 
 const lists = [
   { id: 'alpha', eligible: true },

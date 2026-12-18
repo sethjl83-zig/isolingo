@@ -135,6 +135,12 @@ export function keepKeyboardPopupTop(input: FrozenPopupInput): number {
 /** Fade used once a sheet's position and size are known. Same length as the keyboard tab. */
 export const POPUP_FADE_MS = 150
 
+/**
+ * How long a sheet waits for a keyboard report before it reveals on the full window.
+ * A report that arrives first still places the sheet above the keyboard.
+ */
+export const POPUP_KEYBOARD_WAIT_MS = 500
+
 export type PopupSnapshot = {
   closesKeyboard: boolean
   screenHeight: number
@@ -143,6 +149,11 @@ export type PopupSnapshot = {
   keyboardHeight: number
   /** False until a keyboard event or a sync has reported. Height 0 alone is not enough. */
   keyboardKnown: boolean
+  /**
+   * The sheet has waited and still has no keyboard report.
+   * It then uses the full-window center. A report that is already known wins.
+   */
+  keyboardWaitExpired?: boolean
   insetTop: number
   insetBottom: number
   insetsKnown: boolean
@@ -203,12 +214,22 @@ export function closeKeyboardWindowKnown(snapshot: PopupSnapshot): boolean {
   return snapshot.windowSettled && snapshot.keyboardKnown && snapshot.keyboardHeight <= 0
 }
 
+/**
+ * Full-window placement. A sheet that closes the keyboard always uses it.
+ * A keep-open sheet uses it only after the wait, and only when no keyboard
+ * report has arrived. A known keyboard keeps the space above the keyboard.
+ */
+export function placesOnFullWindow(snapshot: PopupSnapshot): boolean {
+  if (snapshot.closesKeyboard) return true
+  return snapshot.keyboardWaitExpired === true && !snapshot.keyboardKnown
+}
+
 /** False while a measurement the card needs has not arrived. */
 export function popupReady(snapshot: PopupSnapshot): boolean {
   if (!snapshot.cardKnown || snapshot.cardHeight <= 0) return false
   if (!snapshot.insetsKnown || !snapshot.frameKnown) return false
-  if (!snapshot.closesKeyboard) return snapshot.keyboardKnown
-  return closeKeyboardWindowKnown(snapshot)
+  if (!placesOnFullWindow(snapshot)) return snapshot.keyboardKnown
+  return closeKeyboardWindowKnown({ ...snapshot, closesKeyboard: true })
 }
 
 export type PlacedPopup = {
@@ -219,7 +240,7 @@ export type PlacedPopup = {
 
 /** Top and visible height from one settled snapshot. */
 export function placePopup(snapshot: PopupSnapshot): PlacedPopup {
-  if (snapshot.closesKeyboard) {
+  if (placesOnFullWindow(snapshot)) {
     const frame = closeKeyboardFrame(snapshot)
     const band = overlayBand({
       screenHeight: frame.screenHeight,

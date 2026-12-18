@@ -8,11 +8,16 @@ import type { Language, VocabItem } from '../types/vocab';
 import { getListDeck, saveListDeck } from '../storage/listDecks';
 import { selectSessionSubset } from '../engines/repetitionEngine';
 
+/** A missing word list is treated as empty. A real list is left as it is. */
+function poolWords(pool: { words?: Pool['words'] | null }): Pool['words'] {
+  return Array.isArray(pool.words) ? pool.words : [];
+}
+
 /** Words that can sit in this mode's deck: not paused, and nouns in Gender mode. */
 export function eligibleStudyWords(pool: Pool, studyType: StudyType): VocabItem[] {
   const paused = new Set(pool.pausedWordIds ?? []);
   const words: VocabItem[] = [];
-  for (const pw of pool.words) {
+  for (const pw of poolWords(pool)) {
     if (!pw?.item?.id || paused.has(pw.item.id)) continue;
     if (studyType === 'gender') {
       if (pw.item.partOfSpeech !== 'noun' || pw.item.gender == null) continue;
@@ -24,7 +29,7 @@ export function eligibleStudyWords(pool: Pool, studyType: StudyType): VocabItem[
 
 function frequencySettings(pool: Pool): Record<string, WordFrequencySetting> {
   const settings: Record<string, WordFrequencySetting> = {};
-  for (const pw of pool.words) {
+  for (const pw of poolWords(pool)) {
     if (pw?.item?.id) settings[pw.item.id] = pw.frequency;
   }
   return settings;
@@ -60,7 +65,7 @@ export async function loadContinuableDeck(
 ): Promise<string[] | null> {
   try {
     const saved = await getListDeck(language, studyType, pool.id);
-    const listIds = pool.words.map(pw => pw?.item?.id).filter((id): id is string => !!id);
+    const listIds = poolWords(pool).map(pw => pw?.item?.id).filter((id): id is string => !!id);
     return keptContinuableIds(saved, listIds, pool.pausedWordIds ?? []);
   } catch {
     return null;
@@ -243,7 +248,7 @@ export function sessionBankIds(
   for (const pool of pools) {
     if (!selected.has(pool.id)) continue;
     const paused = new Set(pool.pausedWordIds ?? []);
-    for (const word of pool.words) {
+    for (const word of Array.isArray(pool.words) ? pool.words : []) {
       const id = word?.item?.id;
       if (!id || paused.has(id)) continue;
       inLists.add(id);

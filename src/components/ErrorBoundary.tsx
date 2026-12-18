@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import StudyButton from '@/src/components/ui/StudyButton';
+import { writeLastError } from '@/src/diagnostics/lastError';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -45,7 +46,7 @@ function ErrorFallback({
         <Text style={styles.message}>
           {error.message || 'An unexpected error occurred.'}
         </Text>
-        {__DEV__ && error.stack ? (
+        {error.stack ? (
           <Text style={[styles.stack, { color: palette.subtext }]} selectable>
             {error.stack}
           </Text>
@@ -86,6 +87,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('[ErrorBoundary]', error.message, info.componentStack);
+    void writeLastError(error, info.componentStack);
   }
 
   componentDidUpdate(prevProps: ErrorBoundaryProps): void {

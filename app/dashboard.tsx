@@ -4,7 +4,7 @@
  * vocab banks shortcut, and a stats summary widget.
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, Modal, Pressable, ActivityIndicator, Dimensions, BackHandler, ScrollView, Platform } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, Pressable, ActivityIndicator, Dimensions, BackHandler, ScrollView, Platform } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { LinearGradient } from 'expo-linear-gradient';
@@ -39,6 +39,8 @@ import { setAddListLaunchSource } from './add-list';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
+import SheetHost from '@/src/components/ui/SheetHost';
+import StartupErrorNotice from '@/src/components/ui/StartupErrorNotice';
 
 const FLAG_IMAGES: Record<Language, number> = {
   es: require('@/assets/images/home/flag-es.png'),
@@ -460,6 +462,10 @@ export default function DashboardScreen() {
 
   useAndroidBackHandler(
     useCallback(() => {
+      if (langModalVisible) {
+        setLangModalVisible(false);
+        return true;
+      }
       if (sheet) {
         setSheet(null);
         return true;
@@ -472,7 +478,7 @@ export default function DashboardScreen() {
         ],
       });
       return true;
-    }, [sheet]),
+    }, [langModalVisible, sheet]),
   );
 
   if (!isReady) return null;
@@ -518,6 +524,8 @@ export default function DashboardScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+
+      <StartupErrorNotice />
 
       {/* ── Welcome header ──────────────────────────────────────────────────── */}
       <View style={styles.welcomeSection}>
@@ -755,15 +763,12 @@ export default function DashboardScreen() {
 
       </ScrollView>
 
-      {/* ── Language selection modal ─────────────────────────────────────────── */}
-      <Modal
+      {/* ── Language selection. A plain sheet, so a hidden card takes no touches. */}
+      <SheetHost
         visible={langModalVisible}
-        transparent
-        animationType="none"
         onRequestClose={() => setLangModalVisible(false)}
       >
-        <View style={styles.modalFrame}>
-        <CenteredOverlay inModal onBackdropPress={() => setLangModalVisible(false)}>
+        <CenteredOverlay closesKeyboard onBackdropPress={() => setLangModalVisible(false)}>
           <View style={styles.langBody}>
             <Text style={styles.sheetTitle}>Select Language</Text>
             {LANGUAGES.map((lang, idx) => (
@@ -789,8 +794,7 @@ export default function DashboardScreen() {
             ))}
           </View>
         </CenteredOverlay>
-        </View>
-      </Modal>
+      </SheetHost>
 
       {/* ── Celebration overlay (new-user first launch) ──────────────────────── */}
       {/* Blocking placeholder: keeps the dashboard hidden while we wait for the
@@ -812,7 +816,9 @@ export default function DashboardScreen() {
         />
       )}
 
-      {sheet ? <ConfirmSheet {...sheet} onDismiss={() => setSheet(null)} /> : null}
+      {sheet ? (
+        <ConfirmSheet {...sheet} closesKeyboard onDismiss={() => setSheet(null)} />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -1161,7 +1167,6 @@ const styles = StyleSheet.create({
     color: '#25262B',
     marginBottom: 4,
   },
-  modalFrame: { flex: 1 },
   langBody: {
     alignSelf: 'stretch',
     gap: 4,

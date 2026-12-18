@@ -20,6 +20,7 @@ import { Appearance } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from '@/src/context/AppContext';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
+import '@/src/diagnostics/installErrorLog';
 import { ConfirmationBannerProvider } from '@/src/components/ui/ConfirmationBanner';
 import '@/src/components/ui/keyboardInsets';
 

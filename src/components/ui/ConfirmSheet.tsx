@@ -10,6 +10,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import CenteredOverlay from './CenteredOverlay';
+import { pushOverlayBack } from './overlayBack';
 
 export type ConfirmSheetButton = {
   label: string;
@@ -29,6 +30,11 @@ type Props = ConfirmSheetRequest & {
   messageAlign?: 'center' | 'left';
   /** Body inset only. The title and buttons keep the shared padding. */
   bodyPaddingHorizontal?: number;
+  /**
+   * Center on the full window without waiting for a keyboard report.
+   * Leave this off when the sheet must stay above an open keyboard.
+   */
+  closesKeyboard?: boolean;
 };
 
 export default function ConfirmSheet({
@@ -38,16 +44,22 @@ export default function ConfirmSheet({
   onDismiss,
   messageAlign = 'center',
   bodyPaddingHorizontal,
+  closesKeyboard = false,
 }: Props) {
   const scheme = useColorScheme() ?? 'light';
   const destructiveColor = Colors[scheme].destructive;
 
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+    const dismiss = () => {
       onDismiss();
       return true;
-    });
-    return () => sub.remove();
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', dismiss);
+    const release = pushOverlayBack(dismiss);
+    return () => {
+      sub.remove();
+      release();
+    };
   }, [onDismiss]);
 
   const ordered = [
@@ -58,6 +70,7 @@ export default function ConfirmSheet({
   return (
     <CenteredOverlay
       onBackdropPress={onDismiss}
+      closesKeyboard={closesKeyboard}
       bodyPaddingHorizontal={bodyPaddingHorizontal}
       header={<Text style={styles.title}>{title}</Text>}
       footer={
