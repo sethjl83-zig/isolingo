@@ -4,6 +4,7 @@ import { View, Text, Pressable, TouchableOpacity, StyleSheet } from 'react-nativ
 import { HomeFonts } from '@/constants/homeFonts';
 import type { WordFrequencyTarget } from './WordFrequencyModal';
 import CenteredOverlay from './CenteredOverlay';
+import BalancedText from './BalancedText';
 import SheetHost from './SheetHost';
 
 interface Props {
@@ -24,7 +25,7 @@ export default function WordPickerModal({
   return (
     <SheetHost visible={visible} onRequestClose={onDismiss}>
       <CenteredOverlay onBackdropPress={onDismiss} closesKeyboard>
-          <Text style={styles.title}>{title}</Text>
+          <BalancedText style={styles.title}>{title}</BalancedText>
 
           <View style={styles.options}>
             {words.map(word => (

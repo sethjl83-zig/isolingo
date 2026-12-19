@@ -10,6 +10,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import CenteredOverlay from './CenteredOverlay';
+import BalancedText from './BalancedText';
 import { pushOverlayBack } from './overlayBack';
 
 export type ConfirmSheetButton = {
@@ -72,7 +73,7 @@ export default function ConfirmSheet({
       onBackdropPress={onDismiss}
       closesKeyboard={closesKeyboard}
       bodyPaddingHorizontal={bodyPaddingHorizontal}
-      header={<Text style={styles.title}>{title}</Text>}
+      header={<BalancedText style={styles.title}>{title}</BalancedText>}
       footer={
         <View style={styles.actions}>
           {ordered.map((button, index) => {
@@ -100,7 +101,11 @@ export default function ConfirmSheet({
       }
     >
       {message ? (
-        <Text style={[styles.message, messageAlign === 'left' ? styles.messageLeft : null]}>{message}</Text>
+        messageAlign === 'left' ? (
+          <Text style={[styles.message, styles.messageLeft]}>{message}</Text>
+        ) : (
+          <BalancedText style={styles.message}>{message}</BalancedText>
+        )
       ) : null}
     </CenteredOverlay>
   );

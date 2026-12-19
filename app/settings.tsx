@@ -25,9 +25,11 @@ import {
   loadCardFrequency,
   saveCardFrequency,
   DEFAULT_CARD_FREQUENCY,
-  type CardFrequency,
+  DEFAULT_GENERAL_MIX,
+  DEFAULT_GENDER_MIX,
+  type CardFrequencyStore,
 } from '@/src/storage/cardFrequency';
-import type { CardType } from '@/src/types/cards';
+import LinkedPercentMix from '@/src/components/settings/LinkedPercentMix';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import { discardBuildYourOwnDraft } from './build-your-own';
@@ -42,54 +44,6 @@ const SUPPORT_MAIL = 'mailto:support@akuity.app';
 const FEATURE_MAIL = 'mailto:support@akuity.app?subject=Feature%20Request';
 const RATE_URL = 'https://apps.apple.com/app/id6792583710';
 
-const FREQUENCY_ROWS: { type: CardType; label: string }[] = [
-  { type: 'CARD_1001', label: 'Gender Matching' },
-  { type: 'CARD_1002', label: 'Word Relationships' },
-  { type: 'CARD_1006', label: 'Production' },
-];
-
-function stepFrequency(current: CardFrequency, type: CardType, delta: number): CardFrequency {
-  const next = Math.max(0, Math.min(100, current[type] + delta));
-  return { ...current, [type]: next };
-}
-
-function PercentStepper({
-  label,
-  value,
-  onStep,
-}: {
-  label: string;
-  value: number;
-  onStep: (delta: number) => void;
-}) {
-  return (
-    <View style={styles.stepperRow}>
-      <Text style={styles.stepperLabel}>{label}</Text>
-      <View style={styles.stepper}>
-        <TouchableOpacity
-          style={[styles.stepBtn, value <= 0 && styles.stepBtnDisabled]}
-          onPress={() => onStep(-1)}
-          disabled={value <= 0}
-          accessibilityRole="button"
-          accessibilityLabel={`Decrease ${label}`}
-        >
-          <Text style={styles.stepBtnLabel}>−</Text>
-        </TouchableOpacity>
-        <Text style={styles.stepValue}>{value}%</Text>
-        <TouchableOpacity
-          style={[styles.stepBtn, value >= 100 && styles.stepBtnDisabled]}
-          onPress={() => onStep(1)}
-          disabled={value >= 100}
-          accessibilityRole="button"
-          accessibilityLabel={`Increase ${label}`}
-        >
-          <Text style={styles.stepBtnLabel}>+</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
 export default function SettingsScreen() {
   const router = useRouter();
   const navigation = useNavigation();
@@ -97,9 +51,7 @@ export default function SettingsScreen() {
   const [soundOn, setSoundOn] = useState(true);
   const [wiping, setWiping] = useState(false);
   const [sheet, setSheet] = useState<ConfirmSheetRequest | null>(null);
-  const [frequency, setFrequency] = useState<CardFrequency>(DEFAULT_CARD_FREQUENCY);
-  const frequencyTotal = frequency.CARD_1001 + frequency.CARD_1002 + frequency.CARD_1006;
-  const frequencyValid = frequencyTotal === 100;
+  const [frequency, setFrequency] = useState<CardFrequencyStore>(DEFAULT_CARD_FREQUENCY);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,17 +96,40 @@ export default function SettingsScreen() {
     void setSoundEnabled(enabled);
   };
 
-  const handleFrequencyStep = (type: CardType, delta: number) => {
-    setFrequency(current => stepFrequency(current, type, delta));
+  const saveMix = (update: (current: CardFrequencyStore) => CardFrequencyStore) => {
+    setFrequency(current => {
+      const next = update(current);
+      void saveCardFrequency(next);
+      return next;
+    });
   };
 
-  const handleResetFrequency = () => {
-    setFrequency({ ...DEFAULT_CARD_FREQUENCY });
+  const handleGeneralMix = (values: number[]) => {
+    saveMix(current => ({
+      ...current,
+      general_vocab: { CARD_1002: values[0] ?? 0, CARD_1006: values[1] ?? 0 },
+    }));
   };
 
-  const handleSaveFrequency = () => {
-    if (frequency.CARD_1001 + frequency.CARD_1002 + frequency.CARD_1006 !== 100) return;
-    void saveCardFrequency(frequency);
+  const handleGenderMix = (values: number[]) => {
+    saveMix(current => ({
+      ...current,
+      gender: { CARD_1001: values[0] ?? 0, CARD_1006: values[1] ?? 0 },
+    }));
+  };
+
+  const handleResetGeneral = () => {
+    saveMix(current => ({
+      ...current,
+      general_vocab: { ...DEFAULT_GENERAL_MIX },
+    }));
+  };
+
+  const handleResetGender = () => {
+    saveMix(current => ({
+      ...current,
+      gender: { ...DEFAULT_GENDER_MIX },
+    }));
   };
 
   const handleStartOver = () => {
@@ -237,42 +212,44 @@ export default function SettingsScreen() {
 
       <View style={[styles.card, styles.freqCard]}>
         <Text style={styles.sectionTitle}>Card Frequency</Text>
-        {FREQUENCY_ROWS.map(row => (
-          <PercentStepper
-            key={row.type}
-            label={row.label}
-            value={frequency[row.type]}
-            onStep={delta => handleFrequencyStep(row.type, delta)}
-          />
-        ))}
-        <View style={styles.totalRow}>
-          <Text style={styles.stepperLabel}>Total</Text>
-          <Text style={[styles.totalValue, frequencyValid ? styles.totalValid : styles.totalInvalid]}>
-            {frequencyTotal}%
-          </Text>
-        </View>
-        {frequencyValid ? null : (
-          <Text style={styles.totalWarning}>Percentages must add up to 100%</Text>
-        )}
+        <Text style={styles.mixTitle}>General Vocab Mixed</Text>
+        <LinkedPercentMix
+          rows={[
+            { id: 'CARD_1002', label: 'Word Relationships' },
+            { id: 'CARD_1006', label: 'Production' },
+          ]}
+          values={[frequency.general_vocab.CARD_1002, frequency.general_vocab.CARD_1006]}
+          onChange={handleGeneralMix}
+        />
+        <Text style={styles.mixNote}>Pure directions are always Production.</Text>
         <TouchableOpacity
           style={styles.resetBtn}
-          onPress={handleResetFrequency}
+          onPress={handleResetGeneral}
           activeOpacity={0.75}
           accessibilityRole="button"
-          accessibilityLabel="Reset to Recommended"
+          accessibilityLabel="Reset General Vocab Mixed to Recommended"
         >
           <Text style={styles.resetLabel}>Reset to Recommended</Text>
         </TouchableOpacity>
+
+        <Text style={styles.mixTitle}>Gender Mixed</Text>
+        <LinkedPercentMix
+          rows={[
+            { id: 'CARD_1001', label: 'Gender Matching' },
+            { id: 'CARD_1006', label: 'Production' },
+          ]}
+          values={[frequency.gender.CARD_1001, frequency.gender.CARD_1006]}
+          onChange={handleGenderMix}
+        />
+        <Text style={styles.mixNote}>Pure directions are always Production.</Text>
         <TouchableOpacity
-          style={[styles.saveBtn, !frequencyValid && styles.saveBtnDisabled]}
-          onPress={handleSaveFrequency}
-          disabled={!frequencyValid}
+          style={styles.resetBtn}
+          onPress={handleResetGender}
           activeOpacity={0.75}
           accessibilityRole="button"
-          accessibilityLabel="Save"
-          accessibilityState={{ disabled: !frequencyValid }}
+          accessibilityLabel="Reset Gender Mixed to Recommended"
         >
-          <Text style={[styles.saveLabel, !frequencyValid && styles.saveLabelDisabled]}>Save</Text>
+          <Text style={styles.resetLabel}>Reset to Recommended</Text>
         </TouchableOpacity>
       </View>
 
@@ -453,6 +430,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     color: '#25262B',
+  },
+  mixTitle: {
+    fontFamily: HomeFonts.interSemiBold,
+    fontWeight: 'normal',
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#25262B',
+  },
+  mixNote: {
+    fontFamily: HomeFonts.interRegular,
+    fontWeight: 'normal',
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: 'rgba(0,0,0,0.6)',
   },
   stepperRow: {
     flexDirection: 'row',

@@ -18,6 +18,7 @@ const glyphRoot = new URL(
 );
 const ionicons = JSON.parse(fs.readFileSync(new URL('Ionicons.json', glyphRoot), 'utf8'));
 const community = JSON.parse(fs.readFileSync(new URL('MaterialCommunityIcons.json', glyphRoot), 'utf8'));
+const entypo = JSON.parse(fs.readFileSync(new URL('Entypo.json', glyphRoot), 'utf8'));
 
 const topicIcon = fs.readFileSync(new URL('../components/lists/TopicIcon.tsx', import.meta.url), 'utf8');
 const persisted = fs.readFileSync(new URL('../storage/persistedState.ts', import.meta.url), 'utf8');
@@ -110,8 +111,8 @@ for (const key of NEW_KEYS) {
 }
 
 const glyphChecks: [string, Record<string, number>, string][] = [
-  ['musical-note', ionicons, 'Ionicons'],
-  ['soccer', community, 'Material Community'],
+  ['note', entypo, 'Entypo'],
+  ['american-football', ionicons, 'Ionicons'],
   ['bank', community, 'Material Community'],
   ['currency-usd', community, 'Material Community'],
   ['school', community, 'Material Community'],

@@ -1,9 +1,10 @@
 import type { CardType } from '../types/cards';
 import type { StudyType, DirectionMode } from '../types/state';
 import type { Language } from '../types/vocab';
-import { getCardFrequencySync } from '../storage/cardFrequency';
+import { mixWeightsForStudy } from '../storage/cardFrequency';
 
-const MAX_CONSECUTIVE = 2;
+/** Same type may appear this many times in a row. The next card cannot repeat it. */
+const MAX_CONSECUTIVE = 5;
 // If Noun Production hasn't appeared in the last N cards, and it is still the
 // user's largest share, prioritise it.
 const PRODUCTION_PRIORITY_WINDOW = 3;
@@ -46,7 +47,7 @@ export function selectCardType(
   if (!card1002Available) {
     eligible = eligible.filter(t => t !== 'CARD_1002');
   }
-  const dist = getCardFrequencySync();
+  const dist = mixWeightsForStudy(studyType);
 
   const productionIsDominant =
     dist.CARD_1006 > 0 &&

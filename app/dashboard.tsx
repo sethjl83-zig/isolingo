@@ -39,6 +39,7 @@ import { setAddListLaunchSource } from './add-list';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
+import BalancedText from '@/src/components/ui/BalancedText';
 import SheetHost from '@/src/components/ui/SheetHost';
 import StartupErrorNotice from '@/src/components/ui/StartupErrorNotice';
 
@@ -770,7 +771,7 @@ export default function DashboardScreen() {
       >
         <CenteredOverlay closesKeyboard onBackdropPress={() => setLangModalVisible(false)}>
           <View style={styles.langBody}>
-            <Text style={styles.sheetTitle}>Select Language</Text>
+            <BalancedText style={styles.sheetTitle}>Select Language</BalancedText>
             {LANGUAGES.map((lang, idx) => (
               <TouchableOpacity
                 key={lang.id}

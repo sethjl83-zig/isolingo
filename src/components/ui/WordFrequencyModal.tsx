@@ -8,6 +8,7 @@ import type { WordFrequencySetting } from '@/src/types/state';
 import FrequencySnapSlider from './FrequencySnapSlider';
 import StudyButton from './StudyButton';
 import CenteredOverlay from './CenteredOverlay';
+import BalancedText from './BalancedText';
 
 export interface WordFrequencyTarget {
   id: string;
@@ -63,7 +64,7 @@ export default function WordFrequencyModal({ words, onDismiss }: Props) {
             <MaterialIcons name="tune" size={35} color="#5E51A4" />
           </View>
 
-          <Text style={styles.title}>{title}</Text>
+          <BalancedText style={styles.title}>{title}</BalancedText>
 
           <View style={styles.wordList}>
             {words.map(word => (

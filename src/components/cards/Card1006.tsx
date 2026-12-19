@@ -48,6 +48,7 @@ import {
 import {
   getKeyboardInset,
   subscribeKeyboardInset,
+  rememberedKeyboardHeight,
 } from '@/src/components/ui/keyboardInsets';
 import {
   PROMPT_FONT_SIZE,
@@ -191,7 +192,9 @@ export default function Card1006({
     screenHeight: Dimensions.get('screen').height,
     windowHeight,
     insetTop: insets.top,
-    keyboardHeight: keyboardOpen && keyboardInset.measured ? keyboardInset.height : 0,
+    keyboardHeight: keyboardOpen
+      ? (keyboardInset.height > 0 ? keyboardInset.height : rememberedKeyboardHeight())
+      : 0,
     fontScale,
     hasTiles: showGenderTiles,
   });

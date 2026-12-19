@@ -12,10 +12,7 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  PanResponder,
-  Animated,
   Platform,
-  PixelRatio,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
@@ -40,7 +37,8 @@ import {
   startCountLabel,
   continueDeckIds,
   freshDeckCount,
-  snappedDeckSize,
+  hybridStartDeckSize,
+  savedDeckCountLine,
   startActions,
   startDeckPills,
   startEmptyMessage,
@@ -64,29 +62,15 @@ import { saveListDeck } from '@/src/storage/listDecks';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 const rowChevron = require('@/assets/images/lists/row-chevron.png');
+const directionArrow = require('@/assets/images/study/direction-arrow.png');
 
-const MODES: DirectionMode[] = ['target_to_native', 'native_to_target', 'mixed'];
-const TRACK_HEIGHT = 29;
-const KNOB_INSET = 2;
-const TAP_MOVE = 8;
+const LANGUAGE_NAMES: Record<Language, string> = {
+  de: 'German',
+  fr: 'French',
+  es: 'Spanish',
+};
 
 const androidFont = Platform.OS === 'android' ? { includeFontPadding: false as const } : null;
-
-function languageCode(language: Language): string {
-  if (language === 'fr') return 'Fr';
-  if (language === 'es') return 'Sp';
-  return 'Ge';
-}
-
-function segmentLabel(mode: DirectionMode, code: string): string {
-  if (mode === 'native_to_target') return `En → ${code}`;
-  if (mode === 'mixed') return 'Mixed';
-  return `${code} → En`;
-}
-
-function nearestIndex(value: number): number {
-  return Math.min(MODES.length - 1, Math.max(0, Math.round(value)));
-}
 
 function hexAlpha(hex: string, alpha: number) {
   const h = hex.replace('#', '');
@@ -96,7 +80,34 @@ function hexAlpha(hex: string, alpha: number) {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-function DirectionSlider({
+function directionOptions(langName: string): {
+  id: DirectionMode;
+  leading: string;
+  trailing?: string;
+  desc: string;
+}[] {
+  return [
+    {
+      id: 'target_to_native',
+      leading: langName,
+      trailing: 'English',
+      desc: `See the ${langName} word, type English`,
+    },
+    {
+      id: 'native_to_target',
+      leading: 'English',
+      trailing: langName,
+      desc: `See English, type the ${langName} word`,
+    },
+    {
+      id: 'mixed',
+      leading: 'Mixed (Random)',
+      desc: 'Both directions at random',
+    },
+  ];
+}
+
+function DirectionCards({
   language,
   direction,
   onChange,
@@ -105,149 +116,43 @@ function DirectionSlider({
   direction: DirectionMode;
   onChange: (mode: DirectionMode) => void;
 }) {
-  const scheme = useColorScheme() ?? 'light';
-  const palette = Colors[scheme];
-  const code = languageCode(language);
-  const fontScale = PixelRatio.getFontScale();
-  const fontSize = 13 * fontScale;
-  const lineHeight = fontSize * (18 / 13);
-  const directionRef = useRef(direction);
-  const onChangeRef = useRef(onChange);
-  directionRef.current = direction;
-  onChangeRef.current = onChange;
-  const segmentRef = useRef(194 / MODES.length);
-  const trackWidthRef = useRef(194);
-  const trackPageX = useRef(0);
-  const trackRef = useRef<View>(null);
-  const position = useRef(new Animated.Value(MODES.indexOf(direction))).current;
-  const dragging = useRef(false);
-  const dragOrigin = useRef(MODES.indexOf(direction));
-  const [knobIndex, setKnobIndex] = useState(MODES.indexOf(direction));
-  const [trackWidth, setTrackWidth] = useState(194);
-
-  const rememberTrackX = () => {
-    trackRef.current?.measureInWindow(x => {
-      trackPageX.current = x;
-    });
-  };
-
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        dragging.current = true;
-        dragOrigin.current = MODES.indexOf(directionRef.current);
-        rememberTrackX();
-        position.stopAnimation(value => {
-          dragOrigin.current = value;
-        });
-      },
-      onPanResponderMove: (_, gesture) => {
-        if (Math.hypot(gesture.dx, gesture.dy) < TAP_MOVE) return;
-        const segment = segmentRef.current;
-        const next = Math.min(
-          MODES.length - 1,
-          Math.max(0, dragOrigin.current + gesture.dx / segment),
-        );
-        position.setValue(next);
-        const landed = nearestIndex(next);
-        setKnobIndex(prev => (prev === landed ? prev : landed));
-      },
-      onPanResponderRelease: (event, gesture) => {
-        dragging.current = false;
-        const segment = segmentRef.current;
-        const width = trackWidthRef.current;
-        const tapped = Math.hypot(gesture.dx, gesture.dy) < TAP_MOVE;
-        const touchedX = event.nativeEvent.locationX;
-        const localX = touchedX >= 0 && touchedX <= width
-          ? touchedX
-          : gesture.x0 - trackPageX.current;
-        const index = tapped
-          ? Math.min(MODES.length - 1, Math.max(0, Math.floor(localX / segment)))
-          : nearestIndex(dragOrigin.current + gesture.dx / segment);
-        setKnobIndex(index);
-        Animated.timing(position, {
-          toValue: index,
-          duration: 180,
-          useNativeDriver: true,
-        }).start();
-        const next = MODES[index];
-        if (next !== directionRef.current) onChangeRef.current(next);
-      },
-      onPanResponderTerminate: () => {
-        dragging.current = false;
-        const index = MODES.indexOf(directionRef.current);
-        setKnobIndex(index);
-        Animated.timing(position, {
-          toValue: index,
-          duration: 180,
-          useNativeDriver: true,
-        }).start();
-      },
-    }),
-  ).current;
-
-  const segment = trackWidth / MODES.length;
-  const knobShift = position.interpolate({
-    inputRange: [0, 1, 2],
-    outputRange: [KNOB_INSET, segment + KNOB_INSET, segment * 2 + KNOB_INSET],
-  });
-  const labelStyle = [
-    styles.segmentText,
-    styles.segmentSlot,
-    { fontSize, lineHeight, color: palette.primary },
-  ];
-  const selectedLabelStyle = [
-    styles.segmentText,
-    styles.selectedText,
-    { fontSize, lineHeight, color: palette.buttonPrimaryText },
-  ];
-
+  const langName = LANGUAGE_NAMES[language] ?? 'Target';
   return (
-    <View
-      ref={trackRef}
-      onLayout={event => {
-        const width = event.nativeEvent.layout.width;
-        if (width <= 0) return;
-        trackWidthRef.current = width;
-        segmentRef.current = width / MODES.length;
-        setTrackWidth(width);
-        rememberTrackX();
-      }}
-      style={[styles.track, { backgroundColor: palette.badgeFill }]}
-      accessibilityRole="adjustable"
-      accessibilityLabel="Study direction"
-      accessibilityValue={{ text: segmentLabel(direction, code) }}
-      {...pan.panHandlers}
-    >
-      {MODES.map(mode => (
-        <Text
-          key={mode}
-          style={labelStyle}
-          numberOfLines={1}
-          allowFontScaling={false}
-          pointerEvents="none"
-        >
-          {segmentLabel(mode, code)}
-        </Text>
-      ))}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.knob,
-          {
-            width: Math.max(0, segment - KNOB_INSET * 2),
-            backgroundColor: palette.primary,
-            transform: [{ translateX: knobShift }],
-          },
-        ]}
-      >
-        <Text style={selectedLabelStyle} numberOfLines={1} allowFontScaling={false}>
-          {segmentLabel(MODES[knobIndex], code)}
-        </Text>
-      </Animated.View>
+    <View style={styles.options}>
+      {directionOptions(langName).map(opt => {
+        const selected = direction === opt.id;
+        return (
+          <TouchableOpacity
+            key={opt.id}
+            style={[styles.option, selected ? styles.optionOn : styles.optionOff]}
+            onPress={() => onChange(opt.id)}
+            activeOpacity={0.75}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            accessibilityLabel={`${opt.leading}${opt.trailing ? ` to ${opt.trailing}` : ''}. ${opt.desc}`}
+          >
+            <View style={styles.optionText}>
+              <View style={styles.optionTitle}>
+                <Text style={styles.optionLabel}>{opt.leading}</Text>
+                {opt.trailing ? (
+                  <>
+                    <Image
+                      source={directionArrow}
+                      style={styles.directionArrow}
+                      accessibilityIgnoresInvertColors
+                    />
+                    <Text style={styles.optionLabel}>{opt.trailing}</Text>
+                  </>
+                ) : null}
+              </View>
+              <Text style={styles.optionDesc}>{opt.desc}</Text>
+            </View>
+            <View style={[styles.radio, selected ? styles.radioOn : styles.radioOff]}>
+              {selected ? <View style={styles.radioDot} /> : null}
+            </View>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 }
@@ -278,7 +183,9 @@ export default function StartScreen() {
   const startingRef = useRef(false);
   const listIdRef = useRef<string | null>(null);
   const shownDeckListRef = useRef<string | null>(null);
+  const deckSizeRef = useRef<StartDeckSize | null>(null);
   listIdRef.current = listId;
+  deckSizeRef.current = deckSize;
 
   const pools = state.languageSelected ? getLanguagePools(state.languageSelected) : [];
   const selected = pools.find(pool => pool.id === listId) ?? null;
@@ -286,13 +193,19 @@ export default function StartScreen() {
   const allLine = selected ? studyingAllLine(eligibleCount) : null;
   const actions = startActions(continuableIds.length > 0, continuableIds.length);
   const emptyMessage = startEmptyMessage(isGender);
+  const hasSavedDeck = actions.kind === 'continue';
 
   const applyList = useCallback((pool: Pool | null, count: number) => {
     setListId(pool?.id ?? null);
     setEligibleCount(count);
     const remembered = pool ? readDeckSize(pool, studyType) : null;
     const snapped = pool
-      ? snappedDeckSize(remembered?.deckSizeChosen ? remembered.deckSize : count, count)
+      ? hybridStartDeckSize(
+          !!remembered?.deckSizeChosen,
+          remembered?.deckSize ?? null,
+          deckSizeRef.current,
+          count,
+        )
       : null;
     setDeckSize(snapped);
     if (
@@ -420,6 +333,59 @@ export default function StartScreen() {
     return true;
   }, [goBack]));
 
+  const listRow = (
+    <TouchableOpacity
+      activeOpacity={0.75}
+      onPress={openPicker}
+      accessibilityRole="button"
+      accessibilityLabel={selected ? `${selected.name}, ${startCountLabel(eligibleCount, isGender)}` : emptyMessage}
+    >
+      <View style={styles.cardShadow}>
+        <View style={[styles.card, { borderColor: palette.listCardBorder }]}>
+          <TopicIcon topicKey={selected ? listRowTopicKey(selected) : ''} wellSize={LIST_ICON_WELL.row} />
+          <View style={styles.cardInfo}>
+            <Text style={styles.cardName} numberOfLines={1}>
+              {selected ? selected.name : emptyMessage}
+            </Text>
+            {selected ? (
+              <Text style={styles.cardCount}>{startCountLabel(eligibleCount, isGender)}</Text>
+            ) : null}
+          </View>
+          <Image source={rowChevron} style={styles.rowChevron} accessibilityIgnoresInvertColors />
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const sizeBlock = selected ? (
+    <View style={styles.block}>
+      <Text style={styles.sectionLabel}>Deck size</Text>
+      {allLine ? (
+        <Text style={styles.allLine}>{allLine}</Text>
+      ) : (
+        <View style={styles.pills}>
+          {pills.map(size => {
+            const on = size === deckSize;
+            return (
+              <TouchableOpacity
+                key={size}
+                style={[styles.pill, on ? styles.pillOn : styles.pillOff]}
+                onPress={() => chooseSize(size)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${size} words`}
+              >
+                <Text style={[styles.pillText, on ? styles.pillTextOn : styles.pillTextOff, androidFont]}>
+                  {size}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  ) : null;
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <View style={styles.topBar}>
@@ -448,83 +414,46 @@ export default function StartScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <TouchableOpacity
-          activeOpacity={0.75}
-          onPress={openPicker}
-          accessibilityRole="button"
-          accessibilityLabel={selected ? `${selected.name}, ${startCountLabel(eligibleCount, isGender)}` : emptyMessage}
-        >
-          <View style={styles.cardShadow}>
-            <View style={[styles.card, { borderColor: palette.listCardBorder }]}>
-              <TopicIcon topicKey={selected ? listRowTopicKey(selected) : ''} wellSize={LIST_ICON_WELL.row} />
-              <View style={styles.cardInfo}>
-                <Text style={styles.cardName} numberOfLines={1}>
-                  {selected ? selected.name : emptyMessage}
-                </Text>
-                {selected ? (
-                  <Text style={styles.cardCount}>{startCountLabel(eligibleCount, isGender)}</Text>
-                ) : null}
-              </View>
-              <Image source={rowChevron} style={styles.rowChevron} accessibilityIgnoresInvertColors />
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        <View style={styles.block}>
-          <Text style={styles.sectionLabel}>Direction</Text>
-          <DirectionSlider language={language} direction={direction} onChange={setDirectionMode} />
-        </View>
-
-        {selected ? (
-          <View style={styles.block}>
-            <Text style={styles.sectionLabel}>Deck size</Text>
-            {allLine ? (
-              <Text style={styles.allLine}>{allLine}</Text>
-            ) : (
-              <View style={styles.pills}>
-                {pills.map(size => {
-                  const on = size === deckSize;
-                  return (
-                    <TouchableOpacity
-                      key={size}
-                      style={[styles.pill, on ? styles.pillOn : styles.pillOff]}
-                      onPress={() => chooseSize(size)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: on }}
-                      accessibilityLabel={`${size} words`}
-                    >
-                      <Text style={[styles.pillText, on ? styles.pillTextOn : styles.pillTextOff, androidFont]}>
-                        {size}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
+        {hasSavedDeck && selected ? (
+          <View style={styles.continueCard}>
+            <Text style={styles.continueTitle}>Pick up where you left off</Text>
+            <Text style={styles.continueLine}>
+              {savedDeckCountLine(selected.name, continuableIds.length, isGender)}
+            </Text>
+            <StudyButton
+              label="Continue"
+              variant="primary"
+              size="medium"
+              onPress={continueSaved}
+              style={styles.actionButton}
+            />
           </View>
         ) : null}
 
+        {hasSavedDeck ? (
+          <Text style={styles.sectionHeading}>Start a new deck</Text>
+        ) : null}
+
+        {listRow}
+
+        <View style={styles.block}>
+          <Text style={styles.sectionLabel}>Direction</Text>
+          <DirectionCards language={language} direction={direction} onChange={setDirectionMode} />
+        </View>
+
+        {sizeBlock}
+
         <View style={styles.actions}>
           <StudyButton
-            label={actions.primaryLabel}
+            label={hasSavedDeck ? 'Start new deck' : 'Start'}
             variant="primary"
             size="medium"
-            disabled={actions.kind === 'continue' ? !selected : (!selected || eligibleCount <= 0)}
-            onPress={() => {
-              if (actions.kind === 'continue') continueSaved();
-              else void startNew();
-            }}
+            disabled={!selected || eligibleCount <= 0}
+            onPress={() => { void startNew(); }}
             style={styles.actionButton}
           />
-          {actions.secondaryLabel ? (
-            <StudyButton
-              label={actions.secondaryLabel}
-              variant="secondary"
-              size="medium"
-              disabled={!selected || eligibleCount <= 0}
-              onPress={() => { void startNew(); }}
-              style={styles.actionButton}
-            />
+          {hasSavedDeck ? (
+            <Text style={styles.replaceLine}>Replaces your saved deck</Text>
           ) : null}
         </View>
       </ScrollView>
@@ -622,6 +551,34 @@ const styles = StyleSheet.create({
     height: 13,
     transform: [{ rotate: '90deg' }],
   },
+  continueCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DAECDF',
+    borderRadius: 12,
+    padding: 16,
+    gap: 12,
+    ...cardShadow,
+  },
+  continueTitle: {
+    fontFamily: HomeFonts.interSemiBold,
+    fontSize: 18,
+    lineHeight: 22,
+    color: '#25262B',
+  },
+  continueLine: {
+    fontFamily: HomeFonts.interRegular,
+    fontSize: 14,
+    lineHeight: 18,
+    color: 'rgba(0,0,0,0.6)',
+  },
+  sectionHeading: {
+    fontFamily: HomeFonts.interSemiBold,
+    fontSize: 18,
+    lineHeight: 22,
+    color: '#25262B',
+    marginBottom: -8,
+  },
   block: { gap: 12 },
   sectionLabel: {
     fontFamily: HomeFonts.jakartaMedium,
@@ -636,34 +593,51 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: '#25262B',
   },
-  track: {
-    alignSelf: 'stretch',
-    height: TRACK_HEIGHT,
-    borderRadius: TRACK_HEIGHT / 2,
+  options: { gap: 10 },
+  option: {
     flexDirection: 'row',
     alignItems: 'center',
-    overflow: 'hidden',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 20,
+    ...cardShadow,
   },
-  knob: {
-    position: 'absolute',
-    left: 0,
-    top: KNOB_INSET,
-    height: TRACK_HEIGHT - KNOB_INSET * 2,
-    borderRadius: (TRACK_HEIGHT - KNOB_INSET * 2) / 2,
+  optionOn: { borderColor: '#5E51A4' },
+  optionOff: { borderColor: '#DAECDF' },
+  optionText: { flex: 1, gap: 6, marginRight: 12 },
+  optionTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  optionLabel: {
+    fontFamily: HomeFonts.interSemiBold,
+    fontSize: 16,
+    color: '#25262B',
+  },
+  directionArrow: { width: 16.5, height: 8.6 },
+  optionDesc: {
+    maxWidth: 183,
+    fontFamily: HomeFonts.jakartaRegular,
+    fontSize: 13,
+    lineHeight: 17,
+    color: 'rgba(0,0,0,0.7)',
+  },
+  radio: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  segmentSlot: { flex: 1 },
-  segmentText: {
-    textAlign: 'center',
-    textAlignVertical: 'center',
-    fontFamily: HomeFonts.interMedium,
-    fontWeight: 'normal',
-    includeFontPadding: false,
-  },
-  selectedText: {
-    alignSelf: 'stretch',
-    fontFamily: HomeFonts.interSemiBold,
+  radioOn: { borderColor: '#5E51A4' },
+  radioOff: { borderColor: 'rgba(0,0,0,0.2)' },
+  radioDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#5E51A4',
   },
   pills: {
     flexDirection: 'row',
@@ -699,5 +673,12 @@ const styles = StyleSheet.create({
   actionButton: {
     alignSelf: 'stretch',
     width: '100%',
+  },
+  replaceLine: {
+    textAlign: 'center',
+    fontFamily: HomeFonts.interRegular,
+    fontSize: 13.5,
+    lineHeight: 18,
+    color: 'rgba(0,0,0,0.6)',
   },
 });

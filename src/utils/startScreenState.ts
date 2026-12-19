@@ -79,17 +79,56 @@ export function studyingAllLine(wordCount: number): string | null {
 }
 
 export type StartActions =
-  | { kind: 'start'; primaryLabel: 'Start'; secondaryLabel: null }
-  | { kind: 'continue'; primaryLabel: string; secondaryLabel: 'Start New' };
+  | { kind: 'start'; primaryLabel: 'Start'; continueLabel: null; newDeckLabel: null; replaceLine: null }
+  | {
+      kind: 'continue';
+      primaryLabel: 'Continue';
+      continueLabel: 'Continue';
+      newDeckLabel: 'Start new deck';
+      replaceLine: 'Replaces your saved deck';
+    };
 
 export function startActions(hasSavedDeck: boolean, savedDeckWordCount: number): StartActions {
   const count = Number.isFinite(savedDeckWordCount) ? Math.max(0, Math.floor(savedDeckWordCount)) : 0;
   if (!hasSavedDeck || count < 1) {
-    return { kind: 'start', primaryLabel: 'Start', secondaryLabel: null };
+    return {
+      kind: 'start',
+      primaryLabel: 'Start',
+      continueLabel: null,
+      newDeckLabel: null,
+      replaceLine: null,
+    };
   }
   return {
     kind: 'continue',
-    primaryLabel: `Continue (${wordCountLabel(count)})`,
-    secondaryLabel: 'Start New',
+    primaryLabel: 'Continue',
+    continueLabel: 'Continue',
+    newDeckLabel: 'Start new deck',
+    replaceLine: 'Replaces your saved deck',
   };
+}
+
+/** Count line on the continue card. Never says "saved". */
+export function savedDeckCountLine(listName: string, count: number, isGender: boolean): string {
+  const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  const unit = isGender
+    ? (n === 1 ? 'noun' : 'nouns')
+    : (n === 1 ? 'word' : 'words');
+  return `${listName} · ${n} ${unit} in deck`;
+}
+
+/**
+ * A list that already chose a size uses that size, snapped down if the list shrank.
+ * A list that never chose a size uses the size currently on screen, reduced to
+ * the largest pill that fits. With no current size, the largest fitting pill.
+ */
+export function hybridStartDeckSize(
+  chosen: boolean,
+  listSize: number | null,
+  currentSelection: number | null,
+  eligibleCount: number,
+): StartDeckSize | null {
+  if (chosen) return snappedDeckSize(listSize, eligibleCount);
+  const inherited = currentSelection ?? defaultStartDeckSize(eligibleCount);
+  return snappedDeckSize(inherited, eligibleCount);
 }

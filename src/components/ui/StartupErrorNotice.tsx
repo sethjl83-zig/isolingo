@@ -6,6 +6,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { HomeFonts } from '@/constants/homeFonts';
+import BalancedText from '@/src/components/ui/BalancedText';
 import { clearLastError, readLastError, type LastErrorRecord } from '@/src/diagnostics/lastError';
 
 function copyText(value: string): void {
@@ -39,7 +40,7 @@ export default function StartupErrorNotice() {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>The last launch hit an error</Text>
+      <BalancedText style={styles.title}>The last launch hit an error</BalancedText>
       <Text style={styles.message} selectable numberOfLines={4}>
         {record.message}
       </Text>

@@ -6,7 +6,10 @@ import {
   TextInput,
   type KeyboardEvent,
 } from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { keyboardMotionStep, type KeyboardMotionEvent } from './keyboardTab'
+
+export const KEYBOARD_HEIGHT_KEY = '@isolingo/keyboard_height'
 
 /**
  * Taller of the two iPhone keyboards this app meets (with the suggestion bar).
@@ -19,6 +22,7 @@ type Snapshot = { height: number; visible: boolean; measured: boolean }
 
 let snapshot: Snapshot = { height: 0, visible: false, measured: false }
 let lastMeasured = 0
+let persistQueued = 0
 /** Tallest window height seen while the keyboard was down. */
 let restingWindowHeight = 0
 
@@ -46,6 +50,42 @@ function publish(next: Snapshot) {
 
 export function getKeyboardInset(): Snapshot {
   return snapshot
+}
+
+/** Last measured height, or 336 before any keyboard has been measured. */
+export function rememberedKeyboardHeight(): number {
+  return lastMeasured > 0 ? lastMeasured : FALLBACK_KEYBOARD_HEIGHT
+}
+
+function persistKeyboardHeight(height: number) {
+  if (height <= 0 || height === persistQueued) return
+  persistQueued = height
+  try {
+    const pending = AsyncStorage.setItem(KEYBOARD_HEIGHT_KEY, String(height))
+    if (pending && typeof pending.catch === 'function') void pending.catch(() => {})
+  } catch {
+    // Storage is unavailable in the route smoke test.
+  }
+}
+
+function rememberMeasured(height: number) {
+  if (height <= 0) return
+  lastMeasured = height
+  persistKeyboardHeight(height)
+}
+
+function loadRememberedKeyboardHeight() {
+  try {
+    const pending = AsyncStorage.getItem(KEYBOARD_HEIGHT_KEY)
+    if (!pending || typeof pending.then !== 'function') return
+    void pending.then(raw => {
+      const height = Number(raw)
+      if (!Number.isFinite(height) || height <= 0) return
+      if (lastMeasured <= 0) lastMeasured = Math.round(height)
+    }).catch(() => {})
+  } catch {
+    // Storage is unavailable in the route smoke test.
+  }
 }
 
 export function subscribeKeyboardInset(listener: () => void): () => void {
@@ -89,13 +129,13 @@ export function syncKeyboardInset() {
   const focused = inputIsFocused()
   const measured = keyboardHeightFromFrame(metrics, screenHeight)
   if (measured > 0) {
-    lastMeasured = measured
+    rememberMeasured(measured)
     publish({ height: measured, visible: true, measured: true })
     return
   }
   if (reportedVisible || focused) {
     publish({
-      height: lastMeasured > 0 ? lastMeasured : FALLBACK_KEYBOARD_HEIGHT,
+      height: rememberedKeyboardHeight(),
       visible: true,
       measured: lastMeasured > 0,
     })
@@ -120,9 +160,19 @@ function onFrame(event: KeyboardEvent, kind: 'show' | 'hide' | 'change', settle:
     frameHeight,
     current: { height: snapshot.height, visible: snapshot.visible },
   })
-  if (next.height > 0) lastMeasured = next.height
+  if (next.height > 0) rememberMeasured(next.height)
   if (next.height === 0 && snapshot.height > 0) {
     noteRestingWindowHeight(Dimensions.get('window').height)
+  }
+  // The keyboard is opening, but this event has no height yet. Use the last
+  // known height, or 336, so the study layout is already in its final place.
+  if (next.visible && next.height <= 0) {
+    publish({
+      height: rememberedKeyboardHeight(),
+      visible: true,
+      measured: lastMeasured > 0,
+    })
+    return
   }
   publish({
     height: next.height,
@@ -137,6 +187,7 @@ export function startKeyboardInsetTracking() {
   if (started || flag.__akuityKeyboardInset || Platform.OS === 'web') return
   started = true
   flag.__akuityKeyboardInset = true
+  loadRememberedKeyboardHeight()
   const names = [
     'keyboardWillShow',
     'keyboardDidShow',

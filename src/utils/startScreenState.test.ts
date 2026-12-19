@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {
   defaultStartDeckSize,
+  hybridStartDeckSize,
+  savedDeckCountLine,
   startActions,
   startDeckPills,
   studyingAllLine,
@@ -16,7 +18,7 @@ function check(name: string, ok: boolean, detail: string) {
 const noDeck = startActions(false, 12);
 check(
   'no saved deck',
-  noDeck.kind === 'start' && noDeck.primaryLabel === 'Start' && noDeck.secondaryLabel === null,
+  noDeck.kind === 'start' && noDeck.primaryLabel === 'Start' && noDeck.continueLabel === null,
   noDeck.primaryLabel,
 );
 
@@ -24,23 +26,45 @@ const saved = startActions(true, 12);
 check(
   'saved deck',
   saved.kind === 'continue'
-    && saved.primaryLabel === 'Continue (12 words)'
-    && saved.secondaryLabel === 'Start New',
-  saved.kind === 'continue' ? `${saved.primaryLabel} / ${saved.secondaryLabel}` : saved.primaryLabel,
+    && saved.continueLabel === 'Continue'
+    && saved.newDeckLabel === 'Start new deck'
+    && saved.replaceLine === 'Replaces your saved deck',
+  saved.kind === 'continue' ? `${saved.continueLabel} / ${saved.newDeckLabel}` : saved.primaryLabel,
 );
 
 const one = startActions(true, 1);
 check(
-  'one saved word',
-  one.kind === 'continue' && one.primaryLabel === 'Continue (1 word)',
-  one.kind === 'continue' ? one.primaryLabel : '',
+  'one saved word still offers Continue',
+  one.kind === 'continue' && one.continueLabel === 'Continue' && one.newDeckLabel === 'Start new deck',
+  one.kind === 'continue' ? one.continueLabel : '',
 );
 
 const emptied = startActions(true, 0);
 check(
   'emptied deck is Start only',
-  emptied.kind === 'start' && emptied.primaryLabel === 'Start' && emptied.secondaryLabel === null,
+  emptied.kind === 'start' && emptied.primaryLabel === 'Start' && emptied.continueLabel === null,
   emptied.primaryLabel,
+);
+
+check(
+  'saved deck count line never says saved',
+  savedDeckCountLine('Animals', 15, false) === 'Animals · 15 words in deck'
+    && savedDeckCountLine('Animals', 1, false) === 'Animals · 1 word in deck'
+    && !savedDeckCountLine('Animals', 15, false).includes('saved'),
+  savedDeckCountLine('Animals', 15, false),
+);
+
+check(
+  'a chosen list keeps its own size',
+  hybridStartDeckSize(true, 15, 25, 40) === 15,
+  String(hybridStartDeckSize(true, 15, 25, 40)),
+);
+check(
+  'an unchosen list inherits the current size, reduced to fit',
+  hybridStartDeckSize(false, 25, 25, 15) === 15
+    && hybridStartDeckSize(false, 25, 20, 40) === 20
+    && hybridStartDeckSize(false, 25, null, 40) === 25,
+  String(hybridStartDeckSize(false, 25, 25, 15)),
 );
 check('singular label', wordCountLabel(1) === '1 word' && wordCountLabel(8) === '8 words', wordCountLabel(1));
 

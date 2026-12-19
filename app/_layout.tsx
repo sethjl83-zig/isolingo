@@ -5,6 +5,7 @@ import { useFonts } from 'expo-font';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Entypo from '@expo/vector-icons/Entypo';
 import * as SplashScreen from 'expo-splash-screen';
 import {
   Inter_400Regular,
@@ -38,6 +39,7 @@ export default function RootLayout() {
     ...Ionicons.font,
     ...MaterialIcons.font,
     ...MaterialCommunityIcons.font,
+    ...Entypo.font,
   });
   const [fontWaitExpired, setFontWaitExpired] = useState(false);
   const fontsReady = fontsLoaded || !!fontError || fontWaitExpired;

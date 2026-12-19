@@ -39,6 +39,7 @@ import Card1006 from '@/src/components/cards/Card1006';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
 import StudyButton from '@/src/components/ui/StudyButton';
 import CenteredOverlay from '@/src/components/ui/CenteredOverlay';
+import BalancedText from '@/src/components/ui/BalancedText';
 import SheetHost from '@/src/components/ui/SheetHost';
 import { useConfirmation } from '@/src/components/ui/ConfirmationBanner';
 import { SessionWordMgmtProvider } from '@/src/context/SessionWordMgmtContext';
@@ -99,19 +100,19 @@ function DeckNoticeDialog({
     <SheetHost visible onRequestClose={blocking ? () => {} : onKeep}>
         <CenteredOverlay closesKeyboard onBackdropPress={blocking ? undefined : onKeep}>
             {notice === 'no-words' ? (
-              <Text style={styles.dialogMessage}>
+              <BalancedText style={styles.dialogMessage}>
                 This list has no words available. Add words in My Lists.
-              </Text>
+              </BalancedText>
             ) : (
               <View style={styles.dialogCopy}>
-                <Text style={styles.dialogTitle}>
+                <BalancedText style={styles.dialogTitle}>
                   {notice === 'small' ? 'Your Deck Is Small' : 'Your Deck Is Empty'}
-                </Text>
-                <Text style={styles.dialogMessage}>
+                </BalancedText>
+                <BalancedText style={styles.dialogMessage}>
                   {notice === 'small'
                     ? `Your deck has only ${wordCount} ${wordLabel}, so words will repeat often. Add words or start a new deck.`
                     : "You've removed every word from this deck. Start a new deck to keep studying."}
-                </Text>
+                </BalancedText>
               </View>
             )}
             <View style={styles.dialogActions}>
@@ -255,10 +256,10 @@ function DeckOptionsSheet({
       <>
       <CenteredOverlay closesKeyboard onBackdropPress={() => requestLeave('close')}>
         <View style={styles.shrinkSheet}>
-          <Text style={styles.dialogTitle}>Choose Words to Remove</Text>
-          <Text style={styles.dialogMessage}>
+          <BalancedText style={styles.dialogTitle}>Choose Words to Remove</BalancedText>
+          <BalancedText style={styles.dialogMessage}>
             {`Remove ${removeCount} words to reach ${shrinkSize}.`}
-          </Text>
+          </BalancedText>
           <ScrollView
             style={[styles.shrinkList, { height: Math.min(shrinkListHeight, Math.max(shrinkRowHeight, words.length * shrinkRowHeight + Math.max(0, words.length - 1) * 8)) }]}
             contentContainerStyle={styles.shrinkListContent}
@@ -299,9 +300,9 @@ function DeckOptionsSheet({
               );
             })}
           </ScrollView>
-          <Text style={styles.dialogMessage}>
+          <BalancedText style={styles.dialogMessage}>
             {`${selectedCount} of ${removeCount} selected`}
-          </Text>
+          </BalancedText>
           <View style={styles.dialogActions}>
             <TouchableOpacity
               style={[styles.dialogFilled, !shrinkReady && styles.deckOptionsDisabled]}
@@ -327,7 +328,7 @@ function DeckOptionsSheet({
       {discardAction ? (
         <CenteredOverlay zIndex={21} closesKeyboard onBackdropPress={() => setDiscardAction(null)}>
           <View style={styles.discardCopy}>
-            <Text style={styles.dialogTitle}>Discard your selection?</Text>
+            <BalancedText style={styles.dialogTitle}>Discard your selection?</BalancedText>
             <View style={styles.dialogActions}>
               <TouchableOpacity
                 style={styles.dialogFilled}
@@ -356,7 +357,7 @@ function DeckOptionsSheet({
   return (
     <CenteredOverlay closesKeyboard onBackdropPress={onDismiss}>
       <View style={styles.deckOptionsBody}>
-        <Text style={styles.dialogTitle}>Deck Options</Text>
+        <BalancedText style={styles.dialogTitle}>Deck Options</BalancedText>
         {showSizes ? (
           <View style={styles.deckOptionsSizes}>
             <Text style={styles.deckOptionsLabel}>Deck size</Text>
@@ -396,18 +397,18 @@ function DeckOptionsSheet({
               })}
             </View>
             {pendingGrow !== null && addableCount > 0 ? (
-              <Text style={styles.dialogMessage}>
+              <BalancedText style={styles.dialogMessage}>
                 {`Adds ${pendingGrow - deckLength} random ${wordCountLabel(pendingGrow - deckLength)} to reach ${pendingGrow}.`}
-              </Text>
+              </BalancedText>
             ) : null}
           </View>
         ) : null}
         {addableCount === 0 ? (
-          <Text style={styles.dialogMessage}>No other words are available in this list.</Text>
+          <BalancedText style={styles.dialogMessage}>No other words are available in this list.</BalancedText>
         ) : null}
-        <Text style={styles.dialogMessage}>
+        <BalancedText style={styles.dialogMessage}>
           Larger sizes add random words. Smaller sizes ask which words to remove. Your progress is kept.
-        </Text>
+        </BalancedText>
         <View style={styles.dialogActions}>
           {showSizes || addableCount === 0 ? (
             <TouchableOpacity

@@ -6,6 +6,7 @@ import React from 'react';
 import { View, Image, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Entypo from '@expo/vector-icons/Entypo';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import {
@@ -83,6 +84,12 @@ type VectorTopicIcon =
       name: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
       color?: string;
       background?: string;
+    }
+  | {
+      set: 'entypo';
+      name: React.ComponentProps<typeof Entypo>['name'];
+      color?: string;
+      background?: string;
     };
 
 /** Library icons in the 56 pt circle. Omitted colors use the existing purple. */
@@ -99,8 +106,8 @@ export const VECTOR_TOPIC_ICONS: Record<string, VectorTopicIcon> = {
   culture: { set: 'material-community', name: 'drama-masks', color: '#2E9CB0', background: '#E6F4F7' },
   leisure: { set: 'material-community', name: 'party-popper' },
   connectors: { set: 'material-community', name: 'link-variant', color: '#6F7378', background: '#EEEEEF' },
-  music: { set: 'ionicons', name: 'musical-note', color: '#1C1C1C', background: '#E4E4E4' },
-  sports: { set: 'material-community', name: 'soccer', color: '#1C1C1C', background: '#E4E4E4' },
+  music: { set: 'entypo', name: 'note', color: '#1C1C1C', background: '#E4E4E4' },
+  sports: { set: 'ionicons', name: 'american-football', color: '#1C1C1C', background: '#E4E4E4' },
   civics: { set: 'material-community', name: 'bank', color: '#4E5D78', background: '#ECEFF3' },
   finance: { set: 'material-community', name: 'currency-usd', color: '#1F6B4A', background: '#E6F3EC' },
   school: { set: 'material-community', name: 'school', color: '#C47A2C', background: '#F8F1E6' },
@@ -182,6 +189,15 @@ export function TopicIcon({
                   : ANDROID_CENTERED_TOPICS.has(topicKey)
                     ? styles.centeredGlyph
                     : undefined
+            }
+          />
+        ) : vector.set === 'entypo' ? (
+          <Entypo
+            name={vector.name}
+            size={LIST_ICON_GLYPH.vector * scale}
+            color={tint ?? vector.color ?? palette.primary}
+            style={
+              tint || ANDROID_CENTERED_TOPICS.has(topicKey) ? styles.centeredGlyph : undefined
             }
           />
         ) : (

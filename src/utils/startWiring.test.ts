@@ -20,6 +20,8 @@ import {
   continueDeckIds,
   defaultStartDeckSize,
   freshDeckCount,
+  hybridStartDeckSize,
+  savedDeckCountLine,
   snappedDeckSize,
   startActions,
   startCountLabel,
@@ -234,26 +236,32 @@ check(
 const withDeck = startActions(true, 12);
 const noSaved = startActions(false, 12);
 check(
-  'a saved deck shows Continue and Start New',
+  'a saved deck shows Continue and Start new deck',
   withDeck.kind === 'continue'
-    && withDeck.primaryLabel === 'Continue (12 words)'
-    && withDeck.secondaryLabel === 'Start New'
+    && withDeck.continueLabel === 'Continue'
+    && withDeck.newDeckLabel === 'Start new deck'
+    && withDeck.replaceLine === 'Replaces your saved deck'
     && noSaved.kind === 'start'
-    && noSaved.secondaryLabel === null,
-  withDeck.kind === 'continue' ? `${withDeck.primaryLabel} / ${withDeck.secondaryLabel}` : withDeck.primaryLabel,
+    && noSaved.continueLabel === null,
+  withDeck.kind === 'continue' ? `${withDeck.continueLabel} / ${withDeck.newDeckLabel}` : withDeck.primaryLabel,
+);
+check(
+  'the continue count line names the list and never says saved',
+  savedDeckCountLine('Animals', 12, false) === 'Animals · 12 words in deck',
+  savedDeckCountLine('Animals', 12, false),
 );
 const oneWord = continueDeckIds(['only']);
 const oneActions = startActions(oneWord !== null, oneWord?.length ?? 0);
 check(
   'one saved word says 1 word',
-  oneActions.kind === 'continue' && oneActions.primaryLabel === 'Continue (1 word)',
-  oneActions.kind === 'continue' ? oneActions.primaryLabel : '',
+  oneActions.kind === 'continue' && oneActions.continueLabel === 'Continue',
+  oneActions.kind === 'continue' ? oneActions.continueLabel : '',
 );
 const reduced = keptContinuableIds(['c', 'a', 'b'], ['c', 'b'], []);
 const reducedIds = continueDeckIds(reduced);
 check(
   'removed ids drop out and the rest keep their order',
-  reducedIds?.join(',') === 'c,b' && startActions(true, reducedIds?.length ?? 0).primaryLabel === 'Continue (2 words)',
+  reducedIds?.join(',') === 'c,b' && startActions(true, reducedIds?.length ?? 0).kind === 'continue',
   reducedIds?.join(',') ?? 'none',
 );
 const paused = keptContinuableIds(['c', 'a', 'b'], ['c', 'a', 'b'], ['a']);
@@ -290,9 +298,9 @@ check(
 const afterSession = continueDeckIds(keptContinuableIds(['c', 'a', 'b'], ['c'], []));
 check(
   'a refocus after words leave the list refreshes N',
-  startActions(true, 3).primaryLabel === 'Continue (3 words)'
+  startActions(true, 3).kind === 'continue'
     && afterSession?.length === 1
-    && startActions(true, afterSession?.length ?? 0).primaryLabel === 'Continue (1 word)',
+    && startActions(true, afterSession?.length ?? 0).kind === 'continue',
   afterSession?.join(',') ?? 'none',
 );
 const otherList = continueDeckIds(keptContinuableIds(null, ['z'], []));
@@ -370,7 +378,7 @@ check(
   'continue',
 );
 check(
-  'Start New still replaces the saved deck',
+  'Start new deck still replaces the saved deck',
   startNewBody.includes('drawSizedListDeck')
     && startNewBody.includes('saveListDeck')
     && startNewBody.includes('router.push'),
@@ -475,6 +483,23 @@ check(
   'Start defaults an unchosen longer list to the largest pill',
   defaultStartDeckSize(40) === 25 && defaultStartDeckSize(12) === 10,
   'largest pill',
+);
+check(
+  'an unchosen list inherits the size on screen, reduced to fit',
+  hybridStartDeckSize(false, 25, 20, 40) === 20
+    && hybridStartDeckSize(false, 25, 25, 15) === 15
+    && hybridStartDeckSize(true, 10, 25, 40) === 10,
+  'hybrid size',
+);
+check(
+  'Start uses radio cards and the continue card copy',
+  start.includes('Pick up where you left off')
+    && start.includes('Start a new deck')
+    && start.includes('Start new deck')
+    && start.includes('Replaces your saved deck')
+    && start.includes('DirectionCards')
+    && !start.includes('DirectionSlider'),
+  'option B',
 );
 check(
   'a new list of 10 or fewer uses every eligible word',

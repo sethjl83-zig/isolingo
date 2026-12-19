@@ -9,6 +9,7 @@ import {
   Image,
   TouchableOpacity,
   ScrollView,
+  FlatList,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
@@ -111,8 +112,14 @@ export default function StatsScreen() {
 
   const allEntries = Object.values(langStats);
 
-  const currentCounts = competencyCountsForWords(poolWordIds, langStats, true);
-  const poolEntries = getCurrentPoolEntries(poolWords, langStats);
+  const currentCounts = useMemo(
+    () => competencyCountsForWords(poolWordIds, langStats, true),
+    [poolWordIds, langStats],
+  );
+  const poolEntries = useMemo(
+    () => getCurrentPoolEntries(poolWords, langStats),
+    [poolWords, langStats],
+  );
 
   const lifetimeTotalCards = allEntries.reduce((sum, e) => sum + e.lifetimeAttempts, 0);
   const lifetimeUniqueWords = allEntries.length;
@@ -171,29 +178,28 @@ export default function StatsScreen() {
         <View style={styles.loadingBox}>
           <ActivityIndicator size="large" color={palette.primary} />
         </View>
+      ) : tab === 'current' ? (
+        <CurrentStatsTab
+          palette={palette}
+          counts={currentCounts}
+          poolEntries={poolEntries}
+          topGap={chromeGap}
+        />
       ) : (
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={[styles.scrollContent, { paddingTop: chromeGap }]}
           showsVerticalScrollIndicator={false}
         >
-          {tab === 'current' ? (
-            <CurrentStatsTab
-              palette={palette}
-              counts={currentCounts}
-              poolEntries={poolEntries}
-            />
-          ) : (
-            <LifetimeStatsTab
-              palette={palette}
-              totalCards={lifetimeTotalCards}
-              uniqueWords={lifetimeUniqueWords}
-              accuracy={lifetimeAccuracy}
-              topWords={topPersonalBest}
-              lemmaLookup={lemmaLookup}
-              barData={barData}
-            />
-          )}
+          <LifetimeStatsTab
+            palette={palette}
+            totalCards={lifetimeTotalCards}
+            uniqueWords={lifetimeUniqueWords}
+            accuracy={lifetimeAccuracy}
+            topWords={topPersonalBest}
+            lemmaLookup={lemmaLookup}
+            barData={barData}
+          />
         </ScrollView>
       )}
     </SafeAreaView>
@@ -204,9 +210,44 @@ interface CurrentProps {
   palette: Palette;
   counts: { mastered: number; strong: number; weak: number };
   poolEntries: Array<{ word: { id: string; lemma: string }; entry: WordStatsEntry | null }>;
+  topGap: number;
 }
 
-function CurrentStatsTab({ palette, counts, poolEntries }: CurrentProps) {
+type PoolEntry = CurrentProps['poolEntries'][number];
+
+const WordStatRow = React.memo(function WordStatRow({
+  item,
+  index,
+  last,
+}: {
+  item: PoolEntry;
+  index: number;
+  last: boolean;
+}) {
+  return (
+    <View
+      style={[
+        styles.wordCardSlice,
+        index === 0 && styles.wordCardFirst,
+        last && styles.wordCardLast,
+      ]}
+    >
+      {index > 0 ? <View style={styles.divider} /> : null}
+      <View style={styles.wordRow}>
+        <View style={styles.wordMain}>
+          <Text style={styles.wordLemma} numberOfLines={1}>{item.word.lemma}</Text>
+          <ResultDots results={item.entry?.last10Results ?? []} />
+        </View>
+        <View style={styles.flameRow}>
+          <Image source={flameIcon} style={styles.flame} resizeMode="contain" accessible={false} />
+          <Text style={styles.flameCount}>{item.entry?.currentStreak ?? 0}</Text>
+        </View>
+      </View>
+    </View>
+  );
+});
+
+function CurrentStatsTab({ palette, counts, poolEntries, topGap }: CurrentProps) {
   const [wordsExpanded, setWordsExpanded] = useState(false);
   const total = counts.mastered + counts.strong + counts.weak;
   const hasData = total > 0;
@@ -214,84 +255,81 @@ function CurrentStatsTab({ palette, counts, poolEntries }: CurrentProps) {
   const showViewMore = !wordsExpanded && poolEntries.length > 4;
 
   return (
-    <View style={styles.stack20}>
-      {!hasData && (
-        <EmptyNote text="Add words to your vocabulary lists to see current stats." />
-      )}
+    <FlatList
+      style={styles.scroll}
+      contentContainerStyle={[styles.scrollContent, { paddingTop: topGap }]}
+      data={poolEntries.length > 0 ? visibleWords : []}
+      keyExtractor={item => item.word.id}
+      initialNumToRender={12}
+      maxToRenderPerBatch={12}
+      windowSize={7}
+      removeClippedSubviews
+      showsVerticalScrollIndicator={false}
+      ListHeaderComponent={
+        <View style={styles.stack20}>
+          {!hasData && (
+            <EmptyNote text="Add words to your vocabulary lists to see current stats." />
+          )}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Competency Breakdown</Text>
-        <View style={styles.card}>
-          <MetricRow
-            well="rgba(56,161,154,0.12)"
-            icon={starIcon}
-            iconStyle={styles.starIcon}
-            title="Mastered"
-            detail="10 consecutive first-attempt correct"
-            detailSize={13}
-            value={String(counts.mastered)}
-            palette={palette}
-          />
-          <View style={styles.divider} />
-          <MetricRow
-            well="rgba(93,176,250,0.12)"
-            icon={muscleIcon}
-            iconStyle={styles.muscleIcon}
-            title="Strong"
-            detail="7+ correct in last 10"
-            detailSize={13.5}
-            value={String(counts.strong)}
-            palette={palette}
-          />
-          <View style={styles.divider} />
-          <MetricRow
-            well="rgba(247,72,86,0.12)"
-            icon={weakIcon}
-            iconStyle={styles.weakIcon}
-            title="Weak"
-            detail="Needs more practice"
-            detailSize={13.5}
-            value={String(counts.weak)}
-            palette={palette}
-          />
-        </View>
-      </View>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Competency Breakdown</Text>
+            <View style={styles.card}>
+              <MetricRow
+                well="rgba(56,161,154,0.12)"
+                icon={starIcon}
+                iconStyle={styles.starIcon}
+                title="Mastered"
+                detail="10 consecutive first-attempt correct"
+                detailSize={13}
+                value={String(counts.mastered)}
+                palette={palette}
+              />
+              <View style={styles.divider} />
+              <MetricRow
+                well="rgba(93,176,250,0.12)"
+                icon={muscleIcon}
+                iconStyle={styles.muscleIcon}
+                title="Strong"
+                detail="7+ correct in last 10"
+                detailSize={13.5}
+                value={String(counts.strong)}
+                palette={palette}
+              />
+              <View style={styles.divider} />
+              <MetricRow
+                well="rgba(247,72,86,0.12)"
+                icon={weakIcon}
+                iconStyle={styles.weakIcon}
+                title="Weak"
+                detail="Needs more practice"
+                detailSize={13.5}
+                value={String(counts.weak)}
+                palette={palette}
+              />
+            </View>
+          </View>
 
-      {poolEntries.length > 0 && (
-        <View style={styles.section}>
-          <View style={styles.wordHeader}>
-            <Text style={styles.sectionTitle}>Words in Your Lists</Text>
-            {showViewMore && (
-              <TouchableOpacity
-                style={styles.viewMore}
-                onPress={() => setWordsExpanded(true)}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.viewMoreLabel}>View More</Text>
-                <Image source={viewMoreChevron} style={styles.viewMoreChevron} resizeMode="contain" accessible={false} />
-              </TouchableOpacity>
-            )}
-          </View>
-          <View style={[styles.card, styles.wordCard]}>
-            {visibleWords.map(({ word, entry }, idx) => (
-              <React.Fragment key={word.id}>
-                {idx > 0 && <View style={styles.divider} />}
-                <View style={styles.wordRow}>
-                  <View style={styles.wordMain}>
-                    <Text style={styles.wordLemma} numberOfLines={1}>{word.lemma}</Text>
-                    <ResultDots results={entry?.last10Results ?? []} />
-                  </View>
-                  <View style={styles.flameRow}>
-                    <Image source={flameIcon} style={styles.flame} resizeMode="contain" accessible={false} />
-                    <Text style={styles.flameCount}>{entry?.currentStreak ?? 0}</Text>
-                  </View>
-                </View>
-              </React.Fragment>
-            ))}
-          </View>
+          {poolEntries.length > 0 && (
+            <View style={styles.wordHeader}>
+              <Text style={styles.sectionTitle}>Words in Your Lists</Text>
+              {showViewMore && (
+                <TouchableOpacity
+                  style={styles.viewMore}
+                  onPress={() => setWordsExpanded(true)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.viewMoreLabel}>View More</Text>
+                  <Image source={viewMoreChevron} style={styles.viewMoreChevron} resizeMode="contain" accessible={false} />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
         </View>
+      }
+      renderItem={({ item, index }) => (
+        <WordStatRow item={item} index={index} last={index === visibleWords.length - 1} />
       )}
-    </View>
+    />
   );
 }
 
@@ -625,6 +663,30 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(210,232,215,0.8)',
   },
   wordCard: { gap: 10 },
+  wordCardSlice: {
+    backgroundColor: '#FFFFFF',
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: '#DAECDF',
+    paddingHorizontal: 15,
+    paddingTop: 8,
+    gap: 8,
+  },
+  wordCardFirst: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    paddingTop: 15,
+    marginTop: 12,
+    ...cardShadow,
+  },
+  wordCardLast: {
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
+    paddingBottom: 15,
+    ...cardShadow,
+  },
   wordHeader: {
     flexDirection: 'row',
     alignItems: 'center',
