@@ -3,8 +3,10 @@ import type { StudyType, DirectionMode } from '../types/state';
 import type { Language } from '../types/vocab';
 import { mixWeightsForStudy } from '../storage/cardFrequency';
 
-/** Same type may appear this many times in a row. The next card cannot repeat it. */
-const MAX_CONSECUTIVE = 5;
+/** Equal shares may repeat this many times. The next card cannot repeat the type. */
+const EQUAL_SHARE_CAP = 5;
+/** The smaller share cannot appear this many times in a row. */
+const SMALLER_SHARE_CAP = 2;
 // If Noun Production hasn't appeared in the last N cards, and it is still the
 // user's largest share, prioritise it.
 const PRODUCTION_PRIORITY_WINDOW = 3;
@@ -29,6 +31,28 @@ export function getEligibleCardTypes(
   }
   // Pure directional modes: only CARD_1006 is eligible
   return ['CARD_1006'];
+}
+
+/**
+ * How many times this type may appear in a row. Null means no cap.
+ * The larger share is never capped. The smaller share cannot appear 3 times
+ * in a row. Equal shares keep the cap of 5. A type at 100% is never capped.
+ */
+export function consecutiveCapFor(
+  type: CardType,
+  dist: Record<CardType, number>,
+  eligible: CardType[],
+): number | null {
+  const active = eligible.filter(cardType => dist[cardType] > 0);
+  if (active.length <= 1) return null;
+  const share = dist[type] ?? 0;
+  if (share <= 0 || share >= 100) return null;
+  const shares = active.map(cardType => dist[cardType]);
+  const largest = Math.max(...shares);
+  const smallest = Math.min(...shares);
+  if (largest === smallest) return EQUAL_SHARE_CAP;
+  if (share === largest) return null;
+  return SMALLER_SHARE_CAP;
 }
 
 // ── Main selection ────────────────────────────────────────────────────────────
@@ -65,13 +89,14 @@ export function selectCardType(
     return 'CARD_1006';
   }
 
-  // Determine which type (if any) is currently blocked by the consecutive rule
+  // Cap only the type that just ran, and only when that type has a cap.
   const lastType = recentTypes[0];
-  const consecutiveCount = lastType
-    ? recentTypes.filter((t, i) => i < MAX_CONSECUTIVE && t === lastType).length
+  const cap = lastType ? consecutiveCapFor(lastType, dist, eligible) : null;
+  const consecutiveCount = lastType && cap != null
+    ? recentTypes.filter((t, i) => i < cap && t === lastType).length
     : 0;
   const blocked: CardType | null =
-    consecutiveCount >= MAX_CONSECUTIVE ? lastType : null;
+    cap != null && consecutiveCount >= cap ? lastType : null;
 
   const candidates = eligible.filter(t => t !== blocked && dist[t] > 0);
   if (candidates.length === 0) {
