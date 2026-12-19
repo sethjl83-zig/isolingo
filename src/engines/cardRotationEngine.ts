@@ -7,8 +7,8 @@ import { mixWeightsForStudy } from '../storage/cardFrequency';
 const EQUAL_SHARE_CAP = 5;
 /** The smaller share cannot appear this many times in a row. */
 const SMALLER_SHARE_CAP = 2;
-// If Noun Production hasn't appeared in the last N cards, and it is still the
-// user's largest share, prioritise it.
+// If Noun Production hasn't appeared in the last N cards, and its share is
+// strictly larger than the other type, prioritise it.
 const PRODUCTION_PRIORITY_WINDOW = 3;
 
 // ── Eligible types by direction + study type ──────────────────────────────────
@@ -75,8 +75,8 @@ export function selectCardType(
 
   const productionIsDominant =
     dist.CARD_1006 > 0 &&
-    dist.CARD_1006 >= dist.CARD_1001 &&
-    dist.CARD_1006 >= dist.CARD_1002;
+    dist.CARD_1006 > dist.CARD_1001 &&
+    dist.CARD_1006 > dist.CARD_1002;
 
   // Prioritise CARD_1006 if it hasn't appeared recently and the user still wants it most.
   const recentWindow = recentTypes.slice(0, PRODUCTION_PRIORITY_WINDOW);

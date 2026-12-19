@@ -94,8 +94,9 @@ check(
 
 const noProduction: CardType[] = ['CARD_1002', 'CARD_1002', 'CARD_1002'];
 check(
-  'production is forced when it is the largest share and missing from the last 3',
-  selectCardType('general_vocab', 'mixed', noProduction, 'de', true) === 'CARD_1006',
+  'production is forced when it is strictly larger and missing from the last 3',
+  selectCardType('general_vocab', 'mixed', noProduction, 'de', true) === 'CARD_1006'
+    && selectCardType('gender', 'mixed', ['CARD_1001', 'CARD_1001', 'CARD_1001'], 'de', true) === 'CARD_1006',
   'rule B',
 );
 
@@ -125,6 +126,12 @@ check(
   'equal shares still allow a fifth card of the same type',
   sometimesDealt('general_vocab', ['CARD_1006', 'CARD_1006', 'CARD_1006', 'CARD_1006'], 'CARD_1006'),
   'fifth allowed',
+);
+check(
+  'rule B does not fire at equal shares',
+  sometimesDealt('general_vocab', ['CARD_1002', 'CARD_1002', 'CARD_1002'], 'CARD_1002')
+    && sometimesDealt('gender', ['CARD_1001', 'CARD_1001', 'CARD_1001'], 'CARD_1001'),
+  'equal shares are not forced to production',
 );
 
 primeCardFrequency(store([0, 100], [0, 100]));
