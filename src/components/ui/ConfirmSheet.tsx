@@ -4,14 +4,16 @@
  * An overlay view, not a system alert and not a modal, so it does not resign
  * a focused text field. Tapping the scrim cancels. Android Back cancels.
  */
-import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, Image, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import CenteredOverlay from './CenteredOverlay';
 import BalancedText from './BalancedText';
 import { pushOverlayBack } from './overlayBack';
+
+const checkIcon = require('@/assets/images/lists/check-white.png');
 
 export type ConfirmSheetButton = {
   label: string;
@@ -23,6 +25,9 @@ export type ConfirmSheetRequest = {
   title: string;
   message?: string;
   buttons: ConfirmSheetButton[];
+  /** Shown only when the caller has already decided the row belongs on this sheet. */
+  checkboxLabel?: string;
+  onCheckboxChange?: (checked: boolean) => void;
 };
 
 type Props = ConfirmSheetRequest & {
@@ -42,13 +47,17 @@ export default function ConfirmSheet({
   title,
   message,
   buttons,
+  checkboxLabel,
+  onCheckboxChange,
   onDismiss,
   messageAlign = 'center',
   bodyPaddingHorizontal,
   closesKeyboard = false,
 }: Props) {
   const scheme = useColorScheme() ?? 'light';
-  const destructiveColor = Colors[scheme].destructive;
+  const palette = Colors[scheme];
+  const destructiveColor = palette.destructive;
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     const dismiss = () => {
@@ -107,6 +116,34 @@ export default function ConfirmSheet({
           <BalancedText style={styles.message}>{message}</BalancedText>
         )
       ) : null}
+      {checkboxLabel ? (
+        <TouchableOpacity
+          style={styles.checkRow}
+          onPress={() => {
+            const next = !checked;
+            setChecked(next);
+            onCheckboxChange?.(next);
+          }}
+          activeOpacity={0.75}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked }}
+          accessibilityLabel={checkboxLabel}
+        >
+          <View
+            style={[
+              styles.checkbox,
+              checked
+                ? { borderColor: palette.teal, backgroundColor: palette.teal }
+                : { borderColor: 'rgba(0,0,0,0.4)', backgroundColor: 'transparent' },
+            ]}
+          >
+            {checked ? (
+              <Image source={checkIcon} style={styles.checkIcon} accessibilityIgnoresInvertColors />
+            ) : null}
+          </View>
+          <BalancedText style={styles.checkLabel}>{checkboxLabel}</BalancedText>
+        </TouchableOpacity>
+      ) : null}
     </CenteredOverlay>
   );
 }
@@ -129,6 +166,32 @@ const styles = StyleSheet.create({
     color: 'rgba(0,0,0,0.6)',
   },
   messageLeft: {
+    textAlign: 'left',
+  },
+  checkRow: {
+    marginTop: 14,
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  checkbox: {
+    width: 21,
+    height: 21,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  checkIcon: { width: 13, height: 13 },
+  checkLabel: {
+    flex: 1,
+    fontFamily: HomeFonts.jakartaMedium,
+    fontWeight: 'normal',
+    fontSize: 14.8,
+    lineHeight: 20,
+    color: '#25262B',
     textAlign: 'left',
   },
   actions: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },

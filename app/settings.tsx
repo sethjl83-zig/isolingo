@@ -2,7 +2,7 @@
  * SCREEN — SETTINGS
  * Sound preference, card frequency, links, and Start Over. Opened from the Home gear.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -33,6 +33,8 @@ import LinkedPercentMix from '@/src/components/settings/LinkedPercentMix';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
 import ConfirmSheet, { type ConfirmSheetRequest } from '@/src/components/ui/ConfirmSheet';
 import { discardBuildYourOwnDraft } from './build-your-own';
+import { clearUserAddedWords, readUserAddedWords } from '@/src/storage/userAddedWords';
+import { startOverShouldClearAddedWords, startOverShowsAddedWordsRow } from '@/src/utils/startOverDelete';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 const rowChevron = require('@/assets/images/lists/row-chevron.png');
@@ -51,6 +53,8 @@ export default function SettingsScreen() {
   const [soundOn, setSoundOn] = useState(true);
   const [wiping, setWiping] = useState(false);
   const [sheet, setSheet] = useState<ConfirmSheetRequest | null>(null);
+  const deleteAddedRef = useRef(false);
+  const showDeleteRowRef = useRef(false);
   const [frequency, setFrequency] = useState<CardFrequencyStore>(DEFAULT_CARD_FREQUENCY);
 
   useEffect(() => {
@@ -132,10 +136,24 @@ export default function SettingsScreen() {
     }));
   };
 
-  const handleStartOver = () => {
+  const handleStartOver = async () => {
+    deleteAddedRef.current = false;
+    showDeleteRowRef.current = false;
+    let showRow = false;
+    try {
+      const store = await readUserAddedWords();
+      showRow = startOverShowsAddedWordsRow({ ok: true, wordCount: store.words.length });
+    } catch {
+      showRow = startOverShowsAddedWordsRow({ ok: false, wordCount: 0 });
+    }
+    showDeleteRowRef.current = showRow;
     setSheet({
       title: 'Start Over',
       message: 'This will delete all your lists, progress, and settings. This cannot be undone.',
+      checkboxLabel: showRow ? 'Also delete the words I added' : undefined,
+      onCheckboxChange: checked => {
+        deleteAddedRef.current = checked;
+      },
       buttons: [
         { label: 'Cancel', style: 'cancel' },
         {
@@ -152,8 +170,16 @@ export default function SettingsScreen() {
   const confirmStartOver = async () => {
     if (wiping) return;
     setWiping(true);
+    const clearAdded = startOverShouldClearAddedWords(showDeleteRowRef.current, deleteAddedRef.current);
     try {
       await resetApp();
+      if (clearAdded) {
+        try {
+          await clearUserAddedWords();
+        } catch (error) {
+          console.warn('[settings] could not delete added words', error);
+        }
+      }
       discardBuildYourOwnDraft();
       navigation.dispatch(
         CommonActions.reset({

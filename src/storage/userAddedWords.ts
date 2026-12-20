@@ -1,7 +1,7 @@
 /**
  * Hidden store of words created with Add Missing Word.
- * Not shown as a list. Deleting a list, removing a word, and Start Over leave it.
- * A full data wipe can clear it with clearUserAddedWords.
+ * Not shown as a list. Deleting a list or removing a word leaves it.
+ * Start Over clears it only when the confirmation checkbox is checked.
  *
  * AsyncStorage key: @isolingo/user_added_words
  * { version: 1, words: [{ language, item }] }
@@ -153,8 +153,8 @@ export async function recordUserAddedWord(language: Language, item: VocabItem): 
 export async function clearUserAddedWords(): Promise<void> {
   try {
     await AsyncStorage.removeItem(USER_ADDED_WORDS_KEY);
-  } catch {
-    // Best-effort.
+  } catch (error) {
+    console.warn('[userAddedWords] clear failed', error);
   }
 }
 
