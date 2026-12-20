@@ -664,6 +664,7 @@ export default function Card1006({
               placeholder={placeholder}
               placeholderTextColor={palette.subtext}
               autoFocus
+              keyboardAppearance="light"
               autoCapitalize="none"
               autoCorrect={false}
               onSubmitEditing={handleSubmit}

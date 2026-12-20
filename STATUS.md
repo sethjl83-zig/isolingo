@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-19: On iOS the session push uses a rightward slide that does not put the Production keyboard through the darker transition color. The field asks for the light keyboard, and the native root fill is #F7F5FD. Next: phone check of a Production start on iPhone 16, watching the keyboard color for the whole slide.
 - 2026-12-19: Start waits to paint the list row until the focus load has chosen a list, so a remount does not flash the books icon. The deck size pill uses the newly selected list's saved size in that same update. Next: phone check of Animals after Exit Study, and Time after a list whose size is 25.
 - 2026-12-19: Start is compact enough for one iPhone 16 screen at default text size. Sports is saddle brown on the gray well. Popups with no keyboard show without the 500 ms wait. Production starts in the keyboard layout, and the session background stays #F7F5FD under the sliding keyboard. Next: phone check of Start, Delete List, a Production start, and the Sports icon.
 - 2026-12-18: Rule B now forces Production only when its share is strictly larger than the other type and Production is missing from the last 3 cards. Equal shares no longer treat Production as the largest. Rule A is unchanged. Next: phone check of a mixed session against the two Card Frequency mixes.

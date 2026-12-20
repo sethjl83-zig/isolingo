@@ -170,7 +170,7 @@ Each card has a fixed header above the scroll, on two rows. Exit Study is on the
 Flip reveals answer, disables input, shows Next button, no penalty, and plays no sound
 A correct Submit plays the correct sound. An incorrect Submit plays the incorrect sound. Both stay silent when Sound Effects is off. Production plays the incorrect sound on the first miss and again if the second attempt is also wrong.
 Keyboard stays open after submission, only dismisses on Next
-Text input auto-focuses on card load
+Text input auto-focuses on card load. On iOS the session still slides in from the right, and the Production keyboard keeps one background color for that whole slide.
 Horizontal sweep transition between cards
 Correct answer triggers scale-pop animation on "Correct!" text
 No session end — infinite loop until user exits

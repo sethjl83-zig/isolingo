@@ -7,9 +7,11 @@
     "icon": "./assets/akuity-icon-symbol-1024.png",
     "scheme": "isolingo",
     "userInterfaceStyle": "light",
+    "backgroundColor": "#F7F5FD",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
+      "backgroundColor": "#F7F5FD",
       "bundleIdentifier": "com.sjliebert.isolingo",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -32,6 +34,7 @@
     },
     "plugins": [
       "expo-router",
+      "expo-system-ui",
       [
         "expo-splash-screen",
         {

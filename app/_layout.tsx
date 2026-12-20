@@ -17,8 +17,9 @@ import {
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { Appearance } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SystemUI from 'expo-system-ui';
 import { AppProvider } from '@/src/context/AppContext';
 import ErrorBoundary from '@/src/components/ErrorBoundary';
 import '@/src/diagnostics/installErrorLog';
@@ -27,6 +28,7 @@ import '@/src/components/ui/keyboardInsets';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 Appearance.setColorScheme('light');
+SystemUI.setBackgroundColorAsync('#F7F5FD').catch(() => {});
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -78,7 +80,12 @@ export default function RootLayout() {
             <Stack.Screen name="start" />
             <Stack.Screen name="stats" />
             <Stack.Screen name="settings" />
-            <Stack.Screen name="session" />
+            <Stack.Screen
+              name="session"
+              options={Platform.OS === 'ios'
+                ? { animation: 'simple_push', animationDuration: 350 }
+                : undefined}
+            />
             <Stack.Screen name="vocab-bank" />
             <Stack.Screen name="add-word" />
             <Stack.Screen name="add-existing-word" />
