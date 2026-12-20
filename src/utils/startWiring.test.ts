@@ -10,6 +10,7 @@ import {
   ensureDeckSizes,
   ensureDirectionModes,
   pickStartList,
+  readDeckSize,
   resolveStartListId,
   sessionLaunchParams,
   sharedDeckFields,
@@ -26,6 +27,7 @@ import {
   startActions,
   startCountLabel,
   startDeckPills,
+  startDeckSizeForList,
   startEmptyMessage,
   studyingAllLine,
 } from './startScreenState.ts';
@@ -490,6 +492,68 @@ check(
     && hybridStartDeckSize(false, 25, 25, 15) === 15
     && hybridStartDeckSize(true, 10, 25, 40) === 10,
   'hybrid size',
+);
+const previousList = pool({
+  id: 'previous',
+  deckSize: 25,
+  deckSizeChosen: true,
+  deckSizes: {
+    general_vocab: { deckSize: 25, deckSizeChosen: true },
+    gender: { deckSize: 25, deckSizeChosen: true },
+  },
+});
+const timeList = pool({
+  id: 'time',
+  deckSize: 25,
+  deckSizeChosen: true,
+  deckSizes: {
+    general_vocab: { deckSize: 10, deckSizeChosen: true },
+    gender: { deckSize: 10, deckSizeChosen: true },
+  },
+});
+const previousSize = readDeckSize(previousList, 'general_vocab');
+const timeSize = readDeckSize(timeList, 'general_vocab');
+const switched = startDeckSizeForList(
+  !!timeSize.deckSizeChosen,
+  timeSize.deckSize,
+  previousSize.deckSize,
+  40,
+);
+check(
+  'switching from a list with 25 to a list with its own 10 shows 10',
+  previousSize.deckSize === 25 && switched === 10,
+  String(switched),
+);
+const neverSet = pool({
+  id: 'fresh',
+  deckSize: 0,
+  deckSizeChosen: false,
+  deckSizes: {
+    general_vocab: { deckSize: 0, deckSizeChosen: false },
+    gender: { deckSize: 0, deckSizeChosen: false },
+  },
+});
+const neverRemembered = readDeckSize(neverSet, 'general_vocab');
+check(
+  'a never-set list still inherits and reduces',
+  startDeckSizeForList(!!neverRemembered.deckSizeChosen, neverRemembered.deckSize, 25, 15) === 15
+    && startDeckSizeForList(!!neverRemembered.deckSizeChosen, neverRemembered.deckSize, 20, 40) === 20,
+  'inherit',
+);
+check(
+  'the shared deck size does not override a competency slot',
+  readDeckSize(timeList, 'general_vocab').deckSize === 10
+    && readDeckSize(timeList, 'general_vocab').deckSizeChosen === true
+    && readDeckSize(pool({ id: 'legacy', deckSize: 20, deckSizeChosen: true }), 'general_vocab').deckSize === 20,
+  String(readDeckSize(timeList, 'general_vocab').deckSize),
+);
+check(
+  'Start sets the list and that list size together, and waits to paint the row',
+  start.includes('startDeckSizeForList')
+    && start.includes('setListReady(true)')
+    && start.includes('!listReady')
+    && start.includes('readDeckSize(pool, studyType)'),
+  'same update',
 );
 check(
   'Start uses radio cards and the continue card copy',

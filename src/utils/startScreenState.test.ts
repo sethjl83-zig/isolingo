@@ -3,6 +3,7 @@ import {
   defaultStartDeckSize,
   hybridStartDeckSize,
   savedDeckCountLine,
+  startDeckSizeForList,
   startActions,
   startDeckPills,
   studyingAllLine,
@@ -65,6 +66,18 @@ check(
     && hybridStartDeckSize(false, 25, 20, 40) === 20
     && hybridStartDeckSize(false, 25, null, 40) === 25,
   String(hybridStartDeckSize(false, 25, 25, 15)),
+);
+check(
+  'switching from 25 to a list with its own 10 shows 10',
+  startDeckSizeForList(true, 10, 25, 40) === 10,
+  String(startDeckSizeForList(true, 10, 25, 40)),
+);
+check(
+  'a never-set list still inherits and reduces',
+  startDeckSizeForList(false, 25, 25, 15) === 15
+    && startDeckSizeForList(false, 0, 20, 40) === 20
+    && startDeckSizeForList(false, 0, null, 40) === 25,
+  String(startDeckSizeForList(false, 25, 25, 15)),
 );
 check('singular label', wordCountLabel(1) === '1 word' && wordCountLabel(8) === '8 words', wordCountLabel(1));
 

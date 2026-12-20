@@ -37,9 +37,9 @@ import {
   startCountLabel,
   continueDeckIds,
   freshDeckCount,
-  hybridStartDeckSize,
   startActions,
   startDeckPills,
+  startDeckSizeForList,
   startEmptyMessage,
   studyingAllLine,
   type StartDeckSize,
@@ -171,6 +171,7 @@ export default function StartScreen() {
     state.directionMode,
   );
   const [listId, setListId] = useState<string | null>(null);
+  const [listReady, setListReady] = useState(false);
   const [eligibleCount, setEligibleCount] = useState(0);
   const [deckSize, setDeckSize] = useState<StartDeckSize | null>(null);
   const [continuableIds, setContinuableIds] = useState<string[]>([]);
@@ -190,18 +191,22 @@ export default function StartScreen() {
   const hasSavedDeck = actions.kind === 'continue';
 
   const applyList = useCallback((pool: Pool | null, count: number) => {
-    setListId(pool?.id ?? null);
-    setEligibleCount(count);
+    const nextId = pool?.id ?? null;
     const remembered = pool ? readDeckSize(pool, studyType) : null;
     const snapped = pool
-      ? hybridStartDeckSize(
+      ? startDeckSizeForList(
           !!remembered?.deckSizeChosen,
           remembered?.deckSize ?? null,
           deckSizeRef.current,
           count,
         )
       : null;
+    listIdRef.current = nextId;
+    deckSizeRef.current = snapped;
+    setListId(nextId);
+    setEligibleCount(count);
     setDeckSize(snapped);
+    setListReady(true);
     if (
       pool &&
       remembered &&
@@ -327,7 +332,11 @@ export default function StartScreen() {
     return true;
   }, [goBack]));
 
-  const listRow = (
+  const listRow = !listReady ? (
+    <View style={styles.cardShadow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.card, { borderColor: palette.listCardBorder }]} />
+    </View>
+  ) : (
     <TouchableOpacity
       activeOpacity={0.75}
       onPress={openPicker}

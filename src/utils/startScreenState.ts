@@ -132,3 +132,16 @@ export function hybridStartDeckSize(
   const inherited = currentSelection ?? defaultStartDeckSize(eligibleCount);
   return snappedDeckSize(inherited, eligibleCount);
 }
+
+/**
+ * Pill for the list now on the row. A chosen size comes from that list only.
+ * A never-set list still inherits the size currently on screen.
+ */
+export function startDeckSizeForList(
+  chosen: boolean,
+  listSize: number | null,
+  currentSelection: number | null,
+  eligibleCount: number,
+): StartDeckSize | null {
+  return hybridStartDeckSize(chosen, listSize, chosen ? null : currentSelection, eligibleCount);
+}

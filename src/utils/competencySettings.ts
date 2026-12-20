@@ -45,7 +45,10 @@ export function ensureDeckSizes(pool: Pool): Pool {
 
 export function readDeckSize(pool: Pool, studyType: StudyType): DeckSizeSlot {
   const slot = pool.deckSizes?.[studyType];
-  if (slot && Number.isFinite(slot.deckSize)) {
+  // A competency slot is this list's own saved size. The older shared
+  // pool.deckSize is used only when that slot is missing, so it cannot
+  // replace a list that already saved a size for this competency.
+  if (slot) {
     return { deckSize: slot.deckSize, deckSizeChosen: slot.deckSizeChosen };
   }
   return { deckSize: pool.deckSize, deckSizeChosen: pool.deckSizeChosen };
