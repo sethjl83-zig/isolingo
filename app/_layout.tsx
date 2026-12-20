@@ -61,12 +61,12 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ flex: 1, backgroundColor: '#F7F5FD' }}>
       <ErrorBoundary title="App error">
         <AppProvider>
           <ConfirmationBannerProvider>
           <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F7F5FD' } }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="welcome"   options={{ animation: 'none' }} />
             <Stack.Screen name="dashboard" options={{ animation: 'none' }} />

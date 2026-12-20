@@ -375,6 +375,7 @@ const overlaySource = fs.readFileSync(
 assert.equal(overlaySource.includes('useNativeDriver: true'), true)
 assert.equal(overlaySource.includes('POPUP_FADE_MS'), true)
 assert.equal(overlaySource.includes('POPUP_KEYBOARD_WAIT_MS'), true)
+assert.equal(overlaySource.includes('keyboardIsUpOrOpening'), true)
 assert.equal(overlaySource.includes("pointerEvents={revealed ? 'box-none' : 'none'}"), true)
 assert.equal(overlaySource.includes("new Animated.Value(0)"), true)
 

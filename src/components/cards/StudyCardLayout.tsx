@@ -17,9 +17,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import WordMgmtStrip from '../ui/WordMgmtStrip';
 
-/** True while the software keyboard is open. Initializes from the current keyboard so a focused field is not missed. */
-export function useStudyKeyboardOpen() {
-  const [open, setOpen] = useState(() => Keyboard.isVisible());
+/**
+ * True while the software keyboard is open. Initializes from the current
+ * keyboard so a focused field is not missed. A Production card that will
+ * focus its field starts open, using the remembered height on the first frame.
+ */
+export function useStudyKeyboardOpen(expectOpen = false) {
+  const [open, setOpen] = useState(() => Keyboard.isVisible() || expectOpen);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -42,11 +46,19 @@ interface Props {
   bottomBar: React.ReactNode;
   children: React.ReactNode;
   style?: ViewStyle;
+  /** Production cards focus on the first frame, before the keyboard reports. */
+  expectKeyboardOpen?: boolean;
 }
 
-export default function StudyCardLayout({ words, bottomBar, children, style }: Props) {
+export default function StudyCardLayout({
+  words,
+  bottomBar,
+  children,
+  style,
+  expectKeyboardOpen = false,
+}: Props) {
   const insets = useSafeAreaInsets();
-  const keyboardOpen = useStudyKeyboardOpen();
+  const keyboardOpen = useStudyKeyboardOpen(expectKeyboardOpen);
   // iOS reports the keyboard from the top of the screen, while this view
   // starts below the status bar. Android stays at 0.
   const keyboardVerticalOffset = Platform.OS === 'ios' ? insets.top : 0;

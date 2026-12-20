@@ -38,7 +38,6 @@ import {
   continueDeckIds,
   freshDeckCount,
   hybridStartDeckSize,
-  savedDeckCountLine,
   startActions,
   startDeckPills,
   startEmptyMessage,
@@ -84,25 +83,21 @@ function directionOptions(langName: string): {
   id: DirectionMode;
   leading: string;
   trailing?: string;
-  desc: string;
 }[] {
   return [
     {
       id: 'target_to_native',
       leading: langName,
       trailing: 'English',
-      desc: `See the ${langName} word, type English`,
     },
     {
       id: 'native_to_target',
       leading: 'English',
       trailing: langName,
-      desc: `See English, type the ${langName} word`,
     },
     {
       id: 'mixed',
       leading: 'Mixed (Random)',
-      desc: 'Both directions at random',
     },
   ];
 }
@@ -129,7 +124,7 @@ function DirectionCards({
             activeOpacity={0.75}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
-            accessibilityLabel={`${opt.leading}${opt.trailing ? ` to ${opt.trailing}` : ''}. ${opt.desc}`}
+            accessibilityLabel={`${opt.leading}${opt.trailing ? ` to ${opt.trailing}` : ''}`}
           >
             <View style={styles.optionText}>
               <View style={styles.optionTitle}>
@@ -145,7 +140,6 @@ function DirectionCards({
                   </>
                 ) : null}
               </View>
-              <Text style={styles.optionDesc}>{opt.desc}</Text>
             </View>
             <View style={[styles.radio, selected ? styles.radioOn : styles.radioOff]}>
               {selected ? <View style={styles.radioDot} /> : null}
@@ -416,16 +410,21 @@ export default function StartScreen() {
       >
         {hasSavedDeck && selected ? (
           <View style={styles.continueCard}>
-            <Text style={styles.continueTitle}>Pick up where you left off</Text>
-            <Text style={styles.continueLine}>
-              {savedDeckCountLine(selected.name, continuableIds.length, isGender)}
-            </Text>
+            <View style={styles.continueCopy}>
+              <Text style={styles.continueTitle}>Pick up where you left off</Text>
+              <Text style={styles.continueName} numberOfLines={1}>{selected.name}</Text>
+              <Text style={styles.continueLine}>
+                {continuableIds.length} {isGender
+                  ? (continuableIds.length === 1 ? 'noun' : 'nouns')
+                  : (continuableIds.length === 1 ? 'word' : 'words')} in deck
+              </Text>
+            </View>
             <StudyButton
               label="Continue"
               variant="primary"
               size="medium"
               onPress={continueSaved}
-              style={styles.actionButton}
+              style={styles.continueButton}
             />
           </View>
         ) : null}
@@ -510,12 +509,12 @@ const styles = StyleSheet.create({
     color: '#25262B',
     includeFontPadding: false,
   },
-  scroll: { flex: 1, marginTop: 25 },
+  scroll: { flex: 1, marginTop: 12 },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 16,
-    paddingTop: 18,
-    gap: 28,
+    paddingTop: 8,
+    gap: 12,
   },
   cardShadow: {
     borderRadius: 12,
@@ -523,17 +522,18 @@ const styles = StyleSheet.create({
     ...cardShadow,
   },
   card: {
-    minHeight: 78,
+    minHeight: 72,
+    height: 72,
     borderRadius: 12,
     borderWidth: 1,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
   },
-  cardInfo: { flex: 1, minWidth: 0, gap: 6 },
+  cardInfo: { flex: 1, minWidth: 0, gap: 4 },
   cardName: {
     fontFamily: HomeFonts.interSemiBold,
     fontSize: 18,
@@ -552,34 +552,50 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '90deg' }],
   },
   continueCard: {
+    height: 88,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#DAECDF',
     borderRadius: 12,
-    padding: 16,
-    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     ...cardShadow,
   },
+  continueCopy: { flex: 1, minWidth: 0, gap: 1 },
   continueTitle: {
     fontFamily: HomeFonts.interSemiBold,
-    fontSize: 18,
-    lineHeight: 22,
+    fontSize: 13,
+    lineHeight: 16,
+    color: '#25262B',
+  },
+  continueName: {
+    fontFamily: HomeFonts.interSemiBold,
+    fontSize: 16,
+    lineHeight: 20,
     color: '#25262B',
   },
   continueLine: {
     fontFamily: HomeFonts.interRegular,
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 16,
     color: 'rgba(0,0,0,0.6)',
+  },
+  continueButton: {
+    width: 118,
+    minWidth: 118,
+    paddingHorizontal: 12,
   },
   sectionHeading: {
     fontFamily: HomeFonts.interSemiBold,
     fontSize: 18,
     lineHeight: 22,
     color: '#25262B',
-    marginBottom: -8,
+    marginBottom: -4,
   },
-  block: { gap: 12 },
+  block: { gap: 8 },
   sectionLabel: {
     fontFamily: HomeFonts.jakartaMedium,
     fontWeight: 'normal',
@@ -593,8 +609,9 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: '#25262B',
   },
-  options: { gap: 10 },
+  options: { gap: 8 },
   option: {
+    height: 58,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -602,12 +619,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 15,
-    paddingVertical: 20,
+    paddingVertical: 0,
     ...cardShadow,
   },
   optionOn: { borderColor: '#5E51A4' },
   optionOff: { borderColor: '#DAECDF' },
-  optionText: { flex: 1, gap: 6, marginRight: 12 },
+  optionText: { flex: 1, marginRight: 12 },
   optionTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   optionLabel: {
     fontFamily: HomeFonts.interSemiBold,
@@ -615,13 +632,6 @@ const styles = StyleSheet.create({
     color: '#25262B',
   },
   directionArrow: { width: 16.5, height: 8.6 },
-  optionDesc: {
-    maxWidth: 183,
-    fontFamily: HomeFonts.jakartaRegular,
-    fontSize: 13,
-    lineHeight: 17,
-    color: 'rgba(0,0,0,0.7)',
-  },
   radio: {
     width: 30,
     height: 30,
@@ -667,8 +677,8 @@ const styles = StyleSheet.create({
   pillTextOff: { color: '#5E51A4' },
   actions: {
     marginTop: 'auto',
-    gap: 12,
-    paddingTop: 8,
+    gap: 8,
+    paddingTop: 4,
   },
   actionButton: {
     alignSelf: 'stretch',

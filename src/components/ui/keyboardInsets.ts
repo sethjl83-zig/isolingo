@@ -52,6 +52,16 @@ export function getKeyboardInset(): Snapshot {
   return snapshot
 }
 
+/**
+ * True when the keyboard is up, or a field is focused and the keyboard is
+ * about to open. A sheet uses this so a closed keyboard does not wait for a
+ * report that will not come.
+ */
+export function keyboardIsUpOrOpening(): boolean {
+  if (snapshot.visible || snapshot.height > 0) return true
+  return inputIsFocused()
+}
+
 /** Last measured height, or 336 before any keyboard has been measured. */
 export function rememberedKeyboardHeight(): number {
   return lastMeasured > 0 ? lastMeasured : FALLBACK_KEYBOARD_HEIGHT
@@ -82,6 +92,9 @@ function loadRememberedKeyboardHeight() {
       const height = Number(raw)
       if (!Number.isFinite(height) || height <= 0) return
       if (lastMeasured <= 0) lastMeasured = Math.round(height)
+      if (!snapshot.visible && snapshot.height <= 0 && !snapshot.measured) {
+        publish({ height: 0, visible: false, measured: true })
+      }
     }).catch(() => {})
   } catch {
     // Storage is unavailable in the route smoke test.

@@ -183,7 +183,7 @@ export default function Card1006({
   const isNativeToTarget = card.direction === 'native_to_target';
   const isNoun = card.item.partOfSpeech === 'noun';
   const showGenderTiles = isGerman && isNativeToTarget && isNoun;
-  const keyboardOpen = useStudyKeyboardOpen();
+  const keyboardOpen = useStudyKeyboardOpen(true);
   const windowHeight = useWindowDimensions().height;
   const insets = useSafeAreaInsets();
   const keyboardInset = useSyncExternalStore(subscribeKeyboardInset, getKeyboardInset, getKeyboardInset);
@@ -544,6 +544,7 @@ export default function Card1006({
     <>
     <StudyCardLayout
       style={{ backgroundColor: palette.background }}
+      expectKeyboardOpen
       words={[{ id: card.item.id, lemma: card.item.lemma }]}
       bottomBar={
         <View style={styles.bottomColumn}>

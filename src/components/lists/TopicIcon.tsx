@@ -107,7 +107,7 @@ export const VECTOR_TOPIC_ICONS: Record<string, VectorTopicIcon> = {
   leisure: { set: 'material-community', name: 'party-popper' },
   connectors: { set: 'material-community', name: 'link-variant', color: '#6F7378', background: '#EEEEEF' },
   music: { set: 'entypo', name: 'note', color: '#1C1C1C', background: '#E4E4E4' },
-  sports: { set: 'ionicons', name: 'american-football', color: '#1C1C1C', background: '#E4E4E4' },
+  sports: { set: 'ionicons', name: 'american-football', color: '#8B4513', background: '#E4E4E4' },
   civics: { set: 'material-community', name: 'bank', color: '#4E5D78', background: '#ECEFF3' },
   finance: { set: 'material-community', name: 'currency-usd', color: '#1F6B4A', background: '#E6F3EC' },
   school: { set: 'material-community', name: 'school', color: '#C47A2C', background: '#F8F1E6' },

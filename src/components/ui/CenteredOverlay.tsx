@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmationBannerSlot } from './ConfirmationBanner';
-import { getKeyboardInset, getRestingWindowHeight, noteRestingWindowHeight, subscribeKeyboardInset, syncKeyboardInset } from './keyboardInsets';
+import { getKeyboardInset, getRestingWindowHeight, keyboardIsUpOrOpening, noteRestingWindowHeight, subscribeKeyboardInset, syncKeyboardInset } from './keyboardInsets';
 import {
   OVERLAY_EDGE,
   POPUP_FADE_MS,
@@ -99,16 +99,19 @@ export default function CenteredOverlay({
   const opacity = useRef(new Animated.Value(0)).current;
   const fadeStarted = useRef(false);
   const keyboard = useSyncExternalStore(subscribeKeyboardInset, getKeyboardInset, getKeyboardInset);
-  const keyboardKnown = keyboard.measured || keyboard.height > 0;
+  const keyboardUpOrOpening = keyboardIsUpOrOpening();
+  // A closed keyboard with no focused field will not send a report. Treat that
+  // as known so the sheet does not wait for the 500 ms fallback.
+  const keyboardKnown = keyboard.measured || keyboard.height > 0 || !keyboardUpOrOpening;
   const [keyboardWaitExpired, setKeyboardWaitExpired] = useState(false);
   const screenHeight = Dimensions.get('screen').height;
   const pinned = header != null || footer != null;
 
   useEffect(() => {
-    if (closesKeyboard || keyboardKnown) return;
+    if (closesKeyboard || keyboardKnown || !keyboardUpOrOpening) return;
     const id = setTimeout(() => setKeyboardWaitExpired(true), POPUP_KEYBOARD_WAIT_MS);
     return () => clearTimeout(id);
-  }, [closesKeyboard, keyboardKnown]);
+  }, [closesKeyboard, keyboardKnown, keyboardUpOrOpening]);
 
   useEffect(() => {
     syncKeyboardInset();

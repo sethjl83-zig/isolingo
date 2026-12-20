@@ -1435,7 +1435,7 @@ export default function SessionScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#F7F5FD' },
   messageScreen: { flex: 1, backgroundColor: '#F7F5FD' },
   messageBox: {
     flex: 1,
