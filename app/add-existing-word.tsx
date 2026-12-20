@@ -16,6 +16,8 @@ import { Colors, GenderColors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
 import { getMasterDataset } from '@/src/data';
+import { readUserAddedWords, userAddedItemsForLanguage } from '@/src/storage/userAddedWords';
+import { mergeBrowseWords } from '@/src/utils/missingWordSave';
 import { categoryChipLabel, sortCategoriesByLabel } from '@/src/utils/curatedTopics';
 import {
   filterVocabBySearch,
@@ -68,6 +70,7 @@ export default function AddExistingWordScreen() {
   }, []);
 
   const language = state.languageSelected;
+  const [repositoryWords, setRepositoryWords] = useState<VocabItem[]>([]);
 
   useEffect(() => {
     if (isReady && !language) router.replace('/');
@@ -85,10 +88,10 @@ export default function AddExistingWordScreen() {
 
   const masterWords = useMemo(
     () =>
-      (language ? getMasterDataset(language) : []).filter(
+      (language ? mergeBrowseWords(getMasterDataset(language), repositoryWords) : []).filter(
         w => !existingIds.has(w.id),
       ),
-    [language, existingIds],
+    [language, existingIds, repositoryWords],
   );
 
   const allCategories = useMemo(
@@ -160,9 +163,16 @@ export default function AddExistingWordScreen() {
   useFocusEffect(
     useCallback(() => {
       const note = takeAddedWordsNote();
-      if (!note) return;
-      showConfirmation(note);
-    }, [showConfirmation]),
+      if (note) showConfirmation(note);
+      if (!language) return;
+      let cancelled = false;
+      void readUserAddedWords().then(store => {
+        if (!cancelled) setRepositoryWords(userAddedItemsForLanguage(store, language));
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [showConfirmation, language]),
   );
 
   useAndroidBackHandler(

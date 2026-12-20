@@ -117,6 +117,13 @@ check(
   'tint, opacity, 16pt, raw tags',
 );
 check(
+  'add word checklist is optional custom lists',
+  addWord.includes('Also add to your lists (optional)')
+    && addWord.includes('customPickerPools(allPools)')
+    && addWord.includes('recordUserAddedWord'),
+  'optional custom lists and repository save',
+);
+check(
   'tint is opt-in',
   topicIcon.includes('tint?:')
     && topicIcon.includes("tint ? 'transparent'")

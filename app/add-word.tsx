@@ -3,9 +3,9 @@
  * Form to create a user-defined vocabulary word and add it directly into one
  * or more of the user's existing pools.
  *
- * IMPORTANT: this screen does NOT touch the master vocab dataset. The new word
- * lives only in the pool(s) the user selects and will never appear in Curated
- * Lists, Build Your Own, or Random.
+ * The word is stored in the hidden user-added repository, then copied onto the
+ * list this screen was opened from, any existing curated lists for the chosen
+ * topics, and any custom lists the user checks.
  */
 import React, { useMemo, useState, useCallback, useRef, useEffect } from 'react';
 import { View, Text, Image, TextInput, ScrollView, TouchableOpacity, StyleSheet, Platform, Keyboard, KeyboardAvoidingView } from 'react-native';
@@ -31,6 +31,15 @@ import {
 } from '@/src/utils/curatedTopics';
 import { holdBuildYourOwnWord } from './build-your-own';
 import { queueAddedWordsNote, syncListDecks } from '@/src/utils/listDeckLaunch';
+import { readUserAddedWords, recordUserAddedWord } from '@/src/storage/userAddedWords';
+import {
+  customPickerPools,
+  explicitLemmaDuplicate,
+  missingWordSaveAllowed,
+  poolsToAppend,
+  repositoryHasWord,
+  selectMissingWordTargets,
+} from '@/src/utils/missingWordSave';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
 import { useFieldRestore, useKeyboardTab } from '@/src/components/ui/useKeyboardTab';
 
@@ -167,8 +176,7 @@ export default function AddWordScreen() {
     () => getLanguagePools(language),
     [language, getLanguagePools],
   );
-  const hasPools = allPools.length > 0;
-
+  const customPools = useMemo(() => customPickerPools(allPools), [allPools]);
   // ── Form state ────────────────────────────────────────────────────────────
   const [lemma, setLemma] = useState('');
   const [english, setEnglish] = useState('');
@@ -221,7 +229,7 @@ export default function AddWordScreen() {
 
   const showGender = pos === 'noun';
   const showPlural = pos === 'noun';
-  const canSave = isFromBuild || (hasPools && selectedPoolIds.size > 0);
+  const canSave = isFromBuild || missingWordSaveAllowed();
 
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = async () => {
@@ -256,29 +264,8 @@ export default function AddWordScreen() {
       user_added: 'y',
     };
 
-    if (isFromBuild) {
-      holdBuildYourOwnWord(item);
-      router.back();
-      return;
-    }
-
-    if (!hasPools) return;
-
-    if (selectedPoolIds.size === 0) {
-      setSheet({
-        title: 'No list selected',
-        message: 'Please choose at least one list to add this word to.',
-        buttons: [{ label: 'OK' }],
-      });
-      return;
-    }
-
-    // Duplicate check — only within the selected pools (not the master dataset)
-    const selectedPools = allPools.filter(p => selectedPoolIds.has(p.id));
-    const duplicate = selectedPools.some(pool =>
-      pool.words.some(pw => pw.item.lemma.toLowerCase() === normalizedLemma),
-    );
-    if (duplicate) {
+    const repository = await readUserAddedWords();
+    if (repositoryHasWord(repository.words, language, item.lemma, item.partOfSpeech)) {
       setSheet({
         title: 'Word already in list',
         message: 'This word already exists in one or more of your selected lists.',
@@ -287,9 +274,35 @@ export default function AddWordScreen() {
       return;
     }
 
-    // Write directly into each selected pool — master dataset is NOT touched.
+    if (isFromBuild) {
+      holdBuildYourOwnWord(item);
+      router.back();
+      return;
+    }
+
+    const { explicit, targets } = selectMissingWordTargets({
+      pools: allPools,
+      language,
+      originatingPoolId: presetPoolId || null,
+      checkedCustomIds: selectedPoolIds,
+      categories: item.category,
+    });
+    if (explicitLemmaDuplicate(explicit, normalizedLemma)) {
+      setSheet({
+        title: 'Word already in list',
+        message: 'This word already exists in one or more of your selected lists.',
+        buttons: [{ label: 'OK' }],
+      });
+      return;
+    }
+
+    const recorded = await recordUserAddedWord(language, item);
+    if (!recorded) {
+      console.warn('[add-word] user-added repository write failed');
+    }
+
     const updated: Pool[] = [];
-    for (const pool of selectedPools) {
+    for (const pool of poolsToAppend(targets, normalizedLemma)) {
       const words = [...pool.words, { item, frequency: 'normal' as const }];
       updatePool(pool.id, { words });
       const next = { ...pool, words };
@@ -467,40 +480,25 @@ export default function AddWordScreen() {
           </View>
         </View>
 
-        {isFromBuild ? null : (
+        {isFromBuild || customPools.length === 0 ? null : (
         <View style={styles.field}>
         <Text style={styles.label}>
-          Add to which list(s)?
+          Also add to your lists (optional)
         </Text>
 
-        {hasPools ? (
-          <>
-            <View style={styles.poolList}>
-              {allPools.map((pool, index) => (
-                <PoolCheckRow
-                  key={pool.id}
-                  pool={pool}
-                  checked={selectedPoolIds.has(pool.id)}
-                  onToggle={() => togglePool(pool.id)}
-                  palette={palette}
-                  isFirst={index === 0}
-                  isLast={index === allPools.length - 1}
-                />
-              ))}
-            </View>
-            {selectedPoolIds.size === 0 && (
-              <Text style={styles.poolHint}>
-                Select at least one list.
-              </Text>
-            )}
-          </>
-        ) : (
-          <View style={styles.noPoolsBox}>
-            <Text style={styles.noPoolsText}>
-              You need at least one list before adding a missing word. Create one in My Vocabulary first.
-            </Text>
-          </View>
-        )}
+        <View style={styles.poolList}>
+          {customPools.map((pool, index) => (
+            <PoolCheckRow
+              key={pool.id}
+              pool={pool}
+              checked={selectedPoolIds.has(pool.id)}
+              onToggle={() => togglePool(pool.id)}
+              palette={palette}
+              isFirst={index === 0}
+              isLast={index === customPools.length - 1}
+            />
+          ))}
+        </View>
         </View>
         )}
 

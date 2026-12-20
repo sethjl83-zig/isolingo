@@ -17,6 +17,9 @@ import { Colors, GenderColors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
 import { useAppContext } from '@/src/context/AppContext';
 import { getMasterDataset } from '@/src/data';
+import { readUserAddedWords, recordUserAddedWord, userAddedItemsForLanguage } from '@/src/storage/userAddedWords';
+import { mergeBrowseWords, poolsToAppend, selectMissingWordTargets } from '@/src/utils/missingWordSave';
+import { syncListDecks } from '@/src/utils/listDeckLaunch';
 import { categoryChipLabel, sortCategoriesByLabel } from '@/src/utils/curatedTopics';
 import {
   filterVocabBySearch,
@@ -106,7 +109,8 @@ export default function BuildYourOwnScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const keepDraft = useRef(true);
-  const { state, isReady, getLanguagePools, createPool } = useAppContext();
+  const { state, isReady, getLanguagePools, createPool, updatePool } = useAppContext();
+  const [repositoryWords, setRepositoryWords] = useState<VocabItem[]>([]);
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
   const insets = useSafeAreaInsets();
@@ -132,8 +136,8 @@ export default function BuildYourOwnScreen() {
 
   // ── Master data ───────────────────────────────────────────────────────────
   const masterWords = useMemo(
-    () => (language ? getMasterDataset(language) : []),
-    [language],
+    () => (language ? mergeBrowseWords(getMasterDataset(language), repositoryWords) : []),
+    [language, repositoryWords],
   );
 
   const allCategories = useMemo(
@@ -219,13 +223,22 @@ export default function BuildYourOwnScreen() {
   useFocusEffect(
     useCallback(() => {
       const arrived = takePendingBuildWords();
-      if (arrived.length === 0) return;
-      setNewWords(prev => {
-        const seen = new Set(prev.map(word => word.id));
-        const added = arrived.filter(word => !seen.has(word.id));
-        return added.length > 0 ? [...added, ...prev] : prev;
+      if (arrived.length > 0) {
+        setNewWords(prev => {
+          const seen = new Set(prev.map(word => word.id));
+          const added = arrived.filter(word => !seen.has(word.id));
+          return added.length > 0 ? [...added, ...prev] : prev;
+        });
+      }
+      if (!language) return;
+      let cancelled = false;
+      void readUserAddedWords().then(store => {
+        if (!cancelled) setRepositoryWords(userAddedItemsForLanguage(store, language));
       });
-    }, []),
+      return () => {
+        cancelled = true;
+      };
+    }, [language]),
   );
 
   useEffect(() => {
@@ -278,13 +291,15 @@ export default function BuildYourOwnScreen() {
   }, [language, canProceed, getLanguagePools]);
 
   // ── Confirm pool creation ─────────────────────────────────────────────────
-  const handleConfirm = useCallback(() => {
-    if (!language) return;
+  const confirming = useRef(false);
+  const handleConfirm = useCallback(async () => {
+    if (!language || confirming.current) return;
     const selectedWords = [
       ...newWords,
       ...masterWords.filter(w => selectedIds.has(w.id)),
     ];
     if (selectedWords.length === 0) return;
+    confirming.current = true;
 
     const trimmed = listName.trim() || nextListName(getLanguagePools(language));
 
@@ -299,6 +314,28 @@ export default function BuildYourOwnScreen() {
     };
 
     createPool(pool);
+    const heldWords = newWords.filter(item => item.user_added === 'y');
+    let languagePools = getLanguagePools(language);
+    for (const item of heldWords) {
+      const recorded = await recordUserAddedWord(language, item);
+      if (!recorded) console.warn('[build-your-own] user-added repository write failed');
+      const { autoCurated } = selectMissingWordTargets({
+        pools: languagePools,
+        language,
+        checkedCustomIds: new Set(),
+        categories: item.category,
+      });
+      for (const target of poolsToAppend(autoCurated, item.lemma)) {
+        const words = [...target.words, { item, frequency: 'normal' as const }];
+        updatePool(target.id, { words });
+        languagePools = languagePools.map(entry => (entry.id === target.id ? { ...entry, words } : entry));
+        try {
+          await syncListDecks(target.language, { ...target, words });
+        } catch {
+          // The word stays in the list. The deck catch-up can happen the next time it opens.
+        }
+      }
+    }
     clearBuildDraft();
 
     const { source } = getAddListLaunchSource();
@@ -307,7 +344,7 @@ export default function BuildYourOwnScreen() {
     } else {
       router.dismiss(2);
     }
-  }, [language, masterWords, selectedIds, newWords, listName, getLanguagePools, createPool, navigation, router]);
+  }, [language, masterWords, selectedIds, newWords, listName, getLanguagePools, createPool, updatePool, navigation, router]);
 
   useAndroidBackHandler(
     useCallback(() => {

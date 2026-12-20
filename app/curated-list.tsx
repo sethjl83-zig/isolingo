@@ -11,6 +11,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { readUserAddedWords, userAddedItemsForLanguage } from '@/src/storage/userAddedWords';
+import { mergeCuratedTopicWords } from '@/src/utils/missingWordSave';
 import { openStart } from '@/src/navigation/returnToStart';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
@@ -55,6 +57,7 @@ export default function CuratedListScreen() {
   const palette = Colors[scheme];
 
   const language = state.languageSelected;
+  const [repositoryWords, setRepositoryWords] = useState<VocabItem[]>([]);
   const showConfirmation = useConfirmation();
   const busyRef = useRef(false);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
@@ -74,6 +77,19 @@ export default function CuratedListScreen() {
     }, []),
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!language) return;
+      let cancelled = false;
+      void readUserAddedWords().then(store => {
+        if (!cancelled) setRepositoryWords(userAddedItemsForLanguage(store, language));
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [language]),
+  );
+
   useEffect(() => {
     return () => {
       pauseCancelled.current = true;
@@ -85,8 +101,11 @@ export default function CuratedListScreen() {
 
   const entries: CuratedEntry[] = useMemo(() => {
     if (!language) return [];
-    return buildCuratedTopicEntries(getMasterDataset(language));
-  }, [language]);
+    return buildCuratedTopicEntries(getMasterDataset(language)).map(entry => ({
+      ...entry,
+      words: mergeCuratedTopicWords(entry.words, repositoryWords, entry.key, language),
+    }));
+  }, [language, repositoryWords]);
 
   const visibleEntries = useMemo(() => {
     if (!language) return [];
@@ -134,11 +153,19 @@ export default function CuratedListScreen() {
       let pool = existing;
 
       if (!pool) {
+        const store = await readUserAddedWords();
+        const masterEntry = buildCuratedTopicEntries(getMasterDataset(language)).find(item => item.key === entry.key);
+        const words = mergeCuratedTopicWords(
+          masterEntry?.words ?? entry.words,
+          userAddedItemsForLanguage(store, language),
+          entry.key,
+          language,
+        );
         pool = {
           id: generatePoolId(),
           name: entry.displayName,
           language,
-          words: entry.words.map(item => ({ item, frequency: 'normal' as const })),
+          words: words.map(item => ({ item, frequency: 'normal' as const })),
           ...sharedDeckFields(0, false),
           createdVia: 'curated',
           pausedWordIds: [],

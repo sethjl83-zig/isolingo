@@ -217,14 +217,22 @@ export async function syncListDecks(language: Language, pool: Pool): Promise<voi
 const ADDED_TO_DECK = 'Added to your list and your deck.';
 const ADDED_WAITING =
   'Added to your list. It will appear in your deck the next time you tap New Deck.';
+const ADDED_TO_LISTS = 'Added to your lists and your decks.';
+const ADDED_LISTS_WAITING =
+  'Added to your lists. They will appear in a deck the next time you tap New Deck.';
 
 let pendingAddedNote: string | null = null;
 
 /** Note for the screen the user returns to after adding words. */
 export function queueAddedWordsNote(pools: Pool[]): void {
+  if (pools.length === 0) return;
   const longer = pools.some(pool =>
     DECK_MODES.some(mode => eligibleStudyWords(pool, mode).length > 10),
   );
+  if (pools.length > 1) {
+    pendingAddedNote = longer ? ADDED_LISTS_WAITING : ADDED_TO_LISTS;
+    return;
+  }
   pendingAddedNote = longer ? ADDED_WAITING : ADDED_TO_DECK;
 }
 
