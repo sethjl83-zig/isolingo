@@ -51,8 +51,10 @@ export type MissingWordTargets = {
 };
 
 /**
- * Originating list, matching curated lists that already exist, and checked custom lists.
- * A missing topic list is not created. The general tag matches no curated list.
+ * A curated originating list always receives the word. A custom originating list
+ * receives it only when its row is checked. Matching curated lists and other
+ * checked custom lists are unchanged. A missing topic list is not created.
+ * The general tag matches no curated list.
  */
 export function selectMissingWordTargets(args: {
   pools: readonly Pool[];
@@ -67,7 +69,7 @@ export function selectMissingWordTargets(args: {
   const seenExplicit = new Set<string>();
 
   const originating = args.originatingPoolId ? byId.get(args.originatingPoolId) : undefined;
-  if (originating) {
+  if (originating && originating.createdVia !== 'custom') {
     explicit.push(originating);
     seenExplicit.add(originating.id);
   }

@@ -108,8 +108,46 @@ const generalOnly = selectMissingWordTargets({
 });
 check(
   'the general tag adds no curated pool',
-  generalOnly.targets.map(entry => entry.id).join(',') === 'custom-a' && generalOnly.autoCurated.length === 0,
-  generalOnly.targets.map(entry => entry.id).join(','),
+  generalOnly.targets.length === 0 && generalOnly.autoCurated.length === 0,
+  generalOnly.targets.map(entry => entry.id).join(',') || 'none',
+);
+
+const customOriginChecked = selectMissingWordTargets({
+  pools: [curatedHome, customA, customB],
+  language: 'de',
+  originatingPoolId: 'custom-a',
+  checkedCustomIds: new Set(['custom-a']),
+  categories: ['general'],
+});
+check(
+  'a checked custom originating list receives the word',
+  customOriginChecked.targets.map(entry => entry.id).join(',') === 'custom-a',
+  customOriginChecked.targets.map(entry => entry.id).join(','),
+);
+
+const customOriginOpen = pool({
+  id: 'custom-a',
+  name: 'List 1',
+  createdVia: 'custom',
+  words: [{ item: homeWord, frequency: 'normal' }],
+});
+const customOriginUnchecked = selectMissingWordTargets({
+  pools: [customOriginOpen, customB],
+  language: 'de',
+  originatingPoolId: 'custom-a',
+  checkedCustomIds: new Set(['custom-b']),
+  categories: ['general'],
+});
+check(
+  'an unchecked custom originating list does not receive the word',
+  customOriginUnchecked.targets.map(entry => entry.id).join(',') === 'custom-b'
+    && !customOriginUnchecked.explicit.some(entry => entry.id === 'custom-a'),
+  customOriginUnchecked.targets.map(entry => entry.id).join(','),
+);
+check(
+  'an unchecked custom originating list does not block the save',
+  !explicitLemmaDuplicate(customOriginUnchecked.explicit, 'Kiste'),
+  'not blocked',
 );
 
 const already = pool({
