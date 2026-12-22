@@ -42,6 +42,7 @@ import {
 } from '@/src/utils/missingWordSave';
 import KeyboardCollapseTab, { KEYBOARD_COLLAPSE_TAB_HEIGHT } from '@/src/components/ui/KeyboardCollapseTab';
 import { useFieldRestore, useKeyboardTab } from '@/src/components/ui/useKeyboardTab';
+import { iosTextFieldFix, singleLineFieldLineHeight } from '@/src/components/ui/iosTextFieldFix';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 const checkIcon = require('@/assets/images/lists/check-white.png');
@@ -617,7 +618,8 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.jakartaMedium,
     fontWeight: 'normal',
     fontSize: 16,
-    lineHeight: 24,
+    ...singleLineFieldLineHeight(Platform.OS),
+    ...iosTextFieldFix(Platform.OS),
     color: '#25262B',
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

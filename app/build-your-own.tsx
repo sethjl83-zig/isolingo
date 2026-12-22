@@ -40,6 +40,7 @@ import SearchModeToggle from '@/src/components/ui/SearchModeToggle';
 import StudyButton from '@/src/components/ui/StudyButton';
 import AddWordButton from '@/src/components/ui/AddWordButton';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
+import { iosBoxedTextFieldFix, singleLineFieldLineHeight } from '@/src/components/ui/iosTextFieldFix';
 
 const MIN_WORDS = 10;
 const backChevron = require('@/assets/images/lists/back-chevron.png');
@@ -887,7 +888,8 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.jakartaMedium,
     fontWeight: 'normal',
     fontSize: 16,
-    lineHeight: 24,
+    ...singleLineFieldLineHeight(Platform.OS),
+    ...iosBoxedTextFieldFix(Platform.OS),
     color: '#25262B',
     shadowColor: '#000',
     shadowOpacity: 0.05,

@@ -22,6 +22,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
+import { iosTextFieldFix, singleLineFieldLineHeight } from '@/src/components/ui/iosTextFieldFix';
 
 const hero = require('@/assets/images/welcome/hero.png');
 const userIcon = require('@/assets/images/welcome/user.png');
@@ -214,8 +215,9 @@ const styles = StyleSheet.create({
     fontFamily: HomeFonts.jakartaMedium,
     fontWeight: 'normal',
     fontSize: 16,
-    lineHeight: 24,
-    paddingVertical: 0,
+    ...singleLineFieldLineHeight(Platform.OS),
+    ...(Platform.OS === 'ios' ? {} : { paddingVertical: 0 }),
+    ...iosTextFieldFix(Platform.OS),
     paddingHorizontal: 0,
     margin: 0,
     includeFontPadding: false,

@@ -35,6 +35,7 @@ import {
   PausedWordRow,
   PausedSectionHeader,
 } from '@/src/components/vocab-bank/WordListRows';
+import { iosBoxedTextFieldFix, singleLineFieldLineHeight } from '@/src/components/ui/iosTextFieldFix';
 
 const backChevron = require('@/assets/images/lists/back-chevron.png');
 const searchIcon = require('@/assets/images/lists/icon-search.png');
@@ -673,11 +674,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 15,
-    paddingVertical: 0,
+    ...(Platform.OS === 'ios' ? {} : { paddingVertical: 0 }),
     fontFamily: HomeFonts.jakartaMedium,
     fontWeight: 'normal',
     fontSize: 16,
-    lineHeight: 24,
+    ...singleLineFieldLineHeight(Platform.OS),
+    ...iosBoxedTextFieldFix(Platform.OS),
     color: '#25262B',
     textAlignVertical: 'center',
     includeFontPadding: false,
