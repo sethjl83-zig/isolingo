@@ -2,7 +2,8 @@
  * Space between the word-row buttons and the keyboard.
  * The keyboard hides the home-indicator pad, so this padding is that gap.
  * Flip and Submit keep 8 points under them, 6 more than the old 2, so the
- * divider sits about 10 points below those buttons. The 6-point keyboard gap
+ * top of the word row sits about 10 points below those buttons. The top border
+ * is transparent and still takes 1 point of space. The 6-point keyboard gap
  * is separate and is counted in the Production fit.
  */
 export const WORD_STRIP_KEYBOARD_GAP = 6

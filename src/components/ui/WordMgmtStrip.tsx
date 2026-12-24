@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 20,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(210,232,215,0.8)',
+    borderTopColor: 'transparent',
   },
   stripKeyboard: {
     paddingTop: WORD_STRIP_PAD_TOP_KEYBOARD,
