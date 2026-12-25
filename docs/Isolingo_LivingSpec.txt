@@ -329,6 +329,7 @@ User always consciously chooses when to start a session
 
 DEVELOPMENT NOTES
 
+App updates: updates are on. The runtime version follows the app version. The production profile uses channel production. A change that touches native code needs a new build and a version bump.
 Legacy modeBanks bridge still present in session.tsx — to be removed in Phase 6
 Git commits made regularly — commit after every confirmed working change
 

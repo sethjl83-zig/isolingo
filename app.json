@@ -3,6 +3,15 @@
     "name": "Akuity",
     "slug": "isolingo",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d3488ccb-0155-4088-af2f-03d14742bddd",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/akuity-icon-symbol-1024.png",
     "scheme": "isolingo",
