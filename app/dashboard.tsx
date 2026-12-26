@@ -34,6 +34,7 @@ import {
   consecutiveStudyDayStreak,
   getTodayCardCount,
 } from '@/src/utils/statsHelpers';
+import { accuracyRingArc } from '@/src/utils/accuracyRing';
 import { USER_NAME_KEY, CELEBRATION_PENDING_KEY, takePendingCelebration } from './welcome';
 import { setAddListLaunchSource } from './add-list';
 import { useAndroidBackHandler } from '@/src/hooks/useAndroidBackHandler';
@@ -65,7 +66,9 @@ interface StatsSnapshot {
 
 // ── Accuracy progress ring ────────────────────────────────────────────────────
 // Uses the two-half-circle clip technique to draw an arc proportional to `pct`.
-// No external library required.
+// No external library required. Each circle paints only one half of its border,
+// so the rotation moves the visible arc. The arc starts at 12 o'clock and grows
+// clockwise. The outer ring clips on Android, where a rotated child can leak.
 function RingArc({
   size,
   border,
@@ -88,7 +91,11 @@ function RingArc({
           position: 'absolute', left: -(size / 2),
           width: size, height: size,
           borderRadius: size / 2,
-          borderWidth: border, borderColor: color,
+          borderWidth: border,
+          borderTopColor: color,
+          borderRightColor: color,
+          borderBottomColor: 'transparent',
+          borderLeftColor: 'transparent',
           transform: [{ rotate: rightRot }],
         }} />
       </View>
@@ -98,7 +105,11 @@ function RingArc({
             position: 'absolute', right: -(size / 2),
             width: size, height: size,
             borderRadius: size / 2,
-            borderWidth: border, borderColor: color,
+            borderWidth: border,
+            borderTopColor: 'transparent',
+            borderRightColor: 'transparent',
+            borderBottomColor: color,
+            borderLeftColor: color,
             transform: [{ rotate: leftRot }],
           }} />
         </View>
@@ -120,20 +131,21 @@ function AccuracyRing({
 }) {
   const SIZE   = size;
   const BORDER = border;
-  const hasData    = pct >= 0;
-  const clamped    = hasData ? Math.max(0, Math.min(100, pct)) : 0;
+  const arc = accuracyRingArc(pct);
+  const hasData = arc.hasData;
+  const clamped = arc.clamped;
 
-  // Right half covers 0–50 %; rotate from –180° (empty) to 0° (half full)
-  const rightRot = `${(clamped / 50) * 180 - 180}deg`;
-  // Left half covers 50–100 %; only rendered when > 50 %
-  const leftRot  = clamped > 50 ? `${((clamped - 50) / 50) * 180 - 180}deg` : '-180deg';
-  const showLeft = clamped > 50;
+  // Right half covers 0–50 %; rotate from –135° (empty) to 45° (half full).
+  // Left half covers 50–100 %; only rendered when > 50 %, from –135° to 45°.
+  const rightRot = `${arc.rightDeg}deg`;
+  const leftRot = `${arc.leftDeg}deg`;
+  const showLeft = arc.showLeft;
   // Home 5C stacks a teal arc under a purple arc of the same sweep.
   // The purple layer covers the teal one, which is how the frame renders.
   const arcProps = { size: SIZE, border: BORDER, rightRot, leftRot, showLeft };
 
   return (
-    <View style={{ width: SIZE, height: SIZE }}>
+    <View style={{ width: SIZE, height: SIZE, overflow: 'hidden' }}>
       <View style={[
         StyleSheet.absoluteFill,
         { borderRadius: SIZE / 2, borderWidth: BORDER, borderColor: '#F2F0FB' },

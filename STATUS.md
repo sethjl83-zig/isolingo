@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2026-12-25: The Dashboard accuracy ring fill now follows the percentage, starting at the top and growing clockwise, and a language with no answers shows an empty ring with a dash.
 - 2026-12-25: EAS Update is configured so a later JavaScript-only fix can reach a build made after this change, with runtime version following app version 1.0.0 and the production profile on channel production.
 - 2026-12-24: The pale line above Remove, Replace, Frequency, and Pause is gone because that row's top border is now transparent and still takes 1 point of space.
 - 2026-12-21: On iOS, typed text and the cursor in the 48-point Jakarta Medium fields sit on the vertical center. That covers Add Missing Word, the Build Your Own list name, the Vocab Bank rename field, and the Welcome name. Android keeps the old line height. Next: phone check of those four fields with a placeholder, then text with g, y, p, and Ä Ö Ü ß.
