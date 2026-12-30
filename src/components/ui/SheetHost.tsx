@@ -5,7 +5,7 @@
  * iOS has no hardware back; the scrim closes it once the sheet is visible.
  */
 import React, { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { pushOverlayBack } from './overlayBack';
 
 type Props = {
@@ -36,6 +36,6 @@ const styles = StyleSheet.create({
   host: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 30,
-    elevation: 30,
+    elevation: Platform.OS === 'android' ? 0 : 30,
   },
 });

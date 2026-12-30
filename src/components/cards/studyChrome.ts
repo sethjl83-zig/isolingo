@@ -1,4 +1,4 @@
-import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 
 import { HomeFonts } from '@/constants/homeFonts';
 
@@ -59,6 +59,8 @@ export const flipButtonStyle: ViewStyle = {
   ...actionButtonStyle,
   borderWidth: 1,
   shadowRadius: 12,
+  // Android draws elevation through a transparent fill, which reads as a gray frame.
+  ...(Platform.OS === 'android' ? { backgroundColor: '#F7F5FD' } : null),
 };
 
 export const submitButtonStyle: ViewStyle = {

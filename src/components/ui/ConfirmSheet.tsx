@@ -5,7 +5,7 @@
  * a focused text field. Tapping the scrim cancels. Android Back cancels.
  */
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, BackHandler } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, BackHandler, Platform } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { HomeFonts } from '@/constants/homeFonts';
@@ -82,9 +82,9 @@ export default function ConfirmSheet({
       onBackdropPress={onDismiss}
       closesKeyboard={closesKeyboard}
       bodyPaddingHorizontal={bodyPaddingHorizontal}
-      header={<BalancedText style={styles.title}>{title}</BalancedText>}
+      header={<BalancedText style={[styles.title, Platform.OS === 'android' ? styles.titleAndroid : null]}>{title}</BalancedText>}
       footer={
-        <View style={styles.actions}>
+        <View style={[styles.actions, Platform.OS === 'android' ? styles.actionsAndroid : null]}>
           {ordered.map((button, index) => {
             const cancel = button.style === 'cancel';
             const destructive = button.style === 'destructive';
@@ -156,6 +156,11 @@ const styles = StyleSheet.create({
     color: '#25262B',
     textAlign: 'center',
   },
+  titleAndroid: {
+    alignSelf: 'stretch',
+    width: '100%',
+    includeFontPadding: false,
+  },
   message: {
     fontFamily: HomeFonts.interRegular,
     fontWeight: 'normal',
@@ -195,6 +200,7 @@ const styles = StyleSheet.create({
     textAlign: 'left',
   },
   actions: { gap: 10, alignItems: 'center', alignSelf: 'stretch' },
+  actionsAndroid: { paddingBottom: 8 },
   filled: {
     width: 220,
     height: 48,

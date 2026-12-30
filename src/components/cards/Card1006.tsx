@@ -798,12 +798,12 @@ const styles = StyleSheet.create({
   inputKeyboard: { marginBottom: 4 },
   feedbackKeyboard: { marginBottom: 6 },
   inputCorrect: {
-    backgroundColor: 'rgba(56,161,154,0.05)',
+    backgroundColor: Platform.OS === 'android' ? '#F5FAFA' : 'rgba(56,161,154,0.05)',
     borderColor: '#38A19A',
     shadowRadius: 12,
   },
   inputIncorrect: {
-    backgroundColor: 'rgba(217,48,37,0.08)',
+    backgroundColor: Platform.OS === 'android' ? '#FCEEEE' : 'rgba(217,48,37,0.08)',
     borderColor: '#D93025',
   },
   tilesRow: {

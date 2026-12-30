@@ -3,7 +3,7 @@
  * Shows a word pair and asks the user to identify their relationship.
  */
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, Platform } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { Colors, GenderColors } from '@/constants/theme';
@@ -337,12 +337,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   choiceCorrect: {
-    backgroundColor: 'rgba(56,161,154,0.05)',
+    backgroundColor: Platform.OS === 'android' ? '#F5FAFA' : 'rgba(56,161,154,0.05)',
     borderColor: '#38A19A',
     shadowRadius: 12,
   },
   choiceWrong: {
-    backgroundColor: 'rgba(247,72,86,0.05)',
+    backgroundColor: Platform.OS === 'android' ? '#FFF6F7' : 'rgba(247,72,86,0.05)',
     borderColor: '#F74856',
   },
   badge: {

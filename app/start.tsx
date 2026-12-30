@@ -434,6 +434,7 @@ export default function StartScreen() {
               size="medium"
               onPress={continueSaved}
               style={styles.continueButton}
+              numberOfLines={1}
             />
           </View>
         ) : null}
@@ -593,9 +594,10 @@ const styles = StyleSheet.create({
     color: 'rgba(0,0,0,0.6)',
   },
   continueButton: {
-    width: 118,
+    width: Platform.OS === 'android' ? undefined : 118,
     minWidth: 118,
     paddingHorizontal: 12,
+    flexShrink: 0,
   },
   sectionHeading: {
     fontFamily: HomeFonts.interSemiBold,

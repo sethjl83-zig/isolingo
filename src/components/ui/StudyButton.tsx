@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, type ViewStyle, type TextStyle } from 'react-native';
+import { Platform, TouchableOpacity, Text, StyleSheet, type ViewStyle, type TextStyle } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { HomeFonts } from '@/constants/homeFonts';
@@ -13,6 +13,7 @@ interface StudyButtonProps {
   disabled?: boolean;
   style?: ViewStyle;
   textStyle?: TextStyle;
+  numberOfLines?: number;
 }
 
 export default function StudyButton({
@@ -23,6 +24,7 @@ export default function StudyButton({
   disabled = false,
   style,
   textStyle,
+  numberOfLines,
 }: StudyButtonProps) {
   const scheme = useColorScheme() ?? 'light';
   const palette = Colors[scheme];
@@ -38,7 +40,9 @@ export default function StudyButton({
     }),
     ...(variant === 'correct' && { backgroundColor: palette.correct }),
     ...(variant === 'incorrect' && { backgroundColor: '#F74856' }),
-    ...(variant === 'inactive' && { backgroundColor: 'rgba(94,81,164,0.4)' }),
+    ...(variant === 'inactive' && {
+      backgroundColor: Platform.OS === 'android' ? '#BAB3D9' : 'rgba(94,81,164,0.4)',
+    }),
     ...(disabled && variant !== 'inactive' && { opacity: 0.4 }),
   };
 
@@ -58,7 +62,7 @@ export default function StudyButton({
       disabled={disabled || variant === 'inactive'}
       activeOpacity={0.75}
     >
-      <Text style={[labelStyle, textStyle]}>{label}</Text>
+      <Text style={[labelStyle, textStyle]} numberOfLines={numberOfLines}>{label}</Text>
     </TouchableOpacity>
   );
 }

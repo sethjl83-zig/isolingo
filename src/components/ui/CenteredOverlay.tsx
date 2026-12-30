@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Dimensions,
   useWindowDimensions,
+  Platform,
 } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmationBannerSlot } from './ConfirmationBanner';
@@ -267,7 +268,7 @@ export default function CenteredOverlay({
         measureFrame();
       }}
       pointerEvents={revealed ? 'box-none' : 'none'}
-      style={[styles.scrim, { zIndex, elevation: zIndex, opacity }]}
+      style={[styles.scrim, { zIndex, elevation: Platform.OS === 'android' ? 0 : zIndex, opacity }]}
     >
       <Pressable style={StyleSheet.absoluteFill} onPress={onBackdropPress} />
       <View

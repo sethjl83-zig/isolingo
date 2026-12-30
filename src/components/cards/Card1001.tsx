@@ -3,7 +3,7 @@
  * User taps a noun row, then a gender tile to assign a match.
  */
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { Colors, GenderColors } from '@/constants/theme';
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   nounLocked: {
-    backgroundColor: 'rgba(56,161,154,0.05)',
+    backgroundColor: Platform.OS === 'android' ? '#F5FAFA' : 'rgba(56,161,154,0.05)',
     borderColor: '#38A19A',
   },
   nounText: {

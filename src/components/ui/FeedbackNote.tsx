@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(94,81,164,0.06)',
+    backgroundColor: Platform.OS === 'android' ? '#EEEBF8' : 'rgba(94,81,164,0.06)',
     borderRadius: 12,
     padding: 15,
     marginTop: 20,
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   correct: {
-    backgroundColor: 'rgba(56,161,154,0.08)',
+    backgroundColor: Platform.OS === 'android' ? '#E8EEF5' : 'rgba(56,161,154,0.08)',
   },
   icon: { width: 20, height: 20 },
   iconFixed: { width: 18, height: 18 },

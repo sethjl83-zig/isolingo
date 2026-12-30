@@ -154,11 +154,11 @@ function AccuracyRing({
       <RingArc {...arcProps} color="#6D5CC7" />
 
       <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Text style={styles.ringValue}>
+        <Text style={styles.ringValue} maxFontSizeMultiplier={1.2}>
           {hasData ? `${clamped}%` : '—'}
         </Text>
         {caption ? (
-          <Text style={styles.ringCaption}>{caption}</Text>
+          <Text style={styles.ringCaption} maxFontSizeMultiplier={1.2}>{caption}</Text>
         ) : null}
       </View>
     </View>
@@ -168,7 +168,8 @@ function AccuracyRing({
 // ── Celebration overlay ───────────────────────────────────────────────────────
 // Renders on top of the fully-mounted dashboard when a new user arrives.
 // Phase 1 (0–1500 ms): centred text throbs + seesaws, confetti bursts.
-// Phase 2 (1500–2500 ms): text flies to exact banner position, bg fades away.
+// Phase 2 (1500–2600 ms): text flies to the heading text, bg fades away.
+// The overlay is dismissed at 2700 ms.
 
 const { width: SW, height: SH } = Dimensions.get('window');
 
@@ -406,6 +407,8 @@ export default function DashboardScreen() {
   const [sheet,             setSheet]             = useState<ConfirmSheetRequest | null>(null);
   const [welcomeLayout,     setWelcomeLayout]     = useState<WelcomeLayout | null>(null);
   const welcomeWrapRef = useRef<View>(null);
+  const welcomeTextRef = useRef<Text>(null);
+  const welcomeMeasureTries = useRef(0);
   const blockStatsNavRef = useRef(false);
   const studyNavRef = useRef(false);
 
@@ -443,10 +446,26 @@ export default function DashboardScreen() {
   }, []);
 
   const handleWelcomeMeasure = () => {
-    welcomeWrapRef.current?.measure((x, y, w, h, pageX, pageY) => {
-      if (!welcomeLayout) {
-        setWelcomeLayout({ pageX, pageY, width: w, height: h });
+    // Measure the heading text itself. The wrapper used to stretch across the
+    // row, so centering on that box landed the flying text to the right of the
+    // left-aligned heading.
+    const node = welcomeTextRef.current ?? welcomeWrapRef.current;
+    node?.measure((_x, _y, w, h, pageX, pageY) => {
+      if (welcomeLayout) return;
+      if (w <= 0 || h <= 0) {
+        if (welcomeMeasureTries.current < 8) {
+          welcomeMeasureTries.current += 1;
+          requestAnimationFrame(() => handleWelcomeMeasure());
+          return;
+        }
+        welcomeWrapRef.current?.measure((_wx, _wy, ww, wh, wPageX, wPageY) => {
+          if (!welcomeLayout && ww > 0 && wh > 0) {
+            setWelcomeLayout({ pageX: wPageX, pageY: wPageY, width: ww, height: wh });
+          }
+        });
+        return;
       }
+      setWelcomeLayout({ pageX, pageY, width: w, height: h });
     });
   };
 
@@ -548,8 +567,11 @@ export default function DashboardScreen() {
             ref={welcomeWrapRef}
             collapsable={false}
             onLayout={handleWelcomeMeasure}
+            style={styles.welcomeHeadingWrap}
           >
             <Text
+              ref={welcomeTextRef}
+              onLayout={handleWelcomeMeasure}
               style={[
                 styles.welcomeHeading,
                 {
@@ -627,7 +649,7 @@ export default function DashboardScreen() {
                 <Image source={require('@/assets/images/home/vocab-book.png')} style={styles.modeBookIcon} />
               </View>
               <View style={styles.modeCardText}>
-                <Text style={styles.modeCardLabel}>
+                <Text style={styles.modeCardLabel} maxFontSizeMultiplier={1.2}>
                   General Vocabulary
                 </Text>
                 <Text style={styles.modeCardDesc}>
@@ -650,7 +672,7 @@ export default function DashboardScreen() {
                 <GenderModeIcon language={language} size={30} />
               </View>
               <View style={styles.modeCardText}>
-                <Text style={styles.modeCardLabel}>Gender</Text>
+                <Text style={styles.modeCardLabel} maxFontSizeMultiplier={1.2}>Gender</Text>
                 <Text style={styles.modeCardDesc}>
                   Focus on noun gender
                 </Text>
@@ -871,6 +893,10 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 3,
   },
+  welcomeHeadingWrap: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
   welcomeHeading: {
     fontFamily: HomeFonts.interSemiBold,
     fontSize: 28,
@@ -1003,6 +1029,8 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 24,
     color: '#25262B',
+    textAlign: 'center',
+    width: 74,
   },
   ringCaption: {
     marginTop: 2,
@@ -1010,6 +1038,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     lineHeight: 15,
     textTransform: 'uppercase',
+    textAlign: 'center',
+    width: 74,
     color: 'rgba(0,0,0,0.6)',
   },
 

@@ -1,5 +1,5 @@
 import React, { useCallback, memo } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -75,7 +75,7 @@ export const ActiveWordRow = memo(function ActiveWordRow({
         </View>
         <View style={styles.divider} />
         <View style={styles.freqRow}>
-          <Text style={styles.freqLabel}>Frequency</Text>
+          <Text style={styles.freqLabel} numberOfLines={1}>Frequency</Text>
           <FrequencySnapSlider
             value={frequency}
             onChange={handleFrequencyChange}
@@ -223,13 +223,15 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   freqLabel: {
-    width: 80,
+    width: Platform.OS === 'android' ? 96 : 80,
+    flexShrink: 0,
     fontFamily: HomeFonts.interMedium,
     fontWeight: 'normal',
     fontSize: 13,
     lineHeight: 16,
     textTransform: 'uppercase',
     color: 'rgba(0,0,0,0.6)',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
   },
   freqValue: {
     width: 70,
