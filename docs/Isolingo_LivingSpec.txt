@@ -56,11 +56,12 @@ Choose What to Study is only the list picker opened from Start's list row. Back 
 SCREENS
 Welcome Screen
 
-App name "Isolingua" at top
+App name "Akuity" at top
 "What's your name?" with text input
 "Get Started" button, active only when name field is non-empty
-On submit: confetti animation with "Welcome, [Name]!" text, then that text flies to the left-aligned dashboard heading and the dashboard is shown. The flight lasts 2600 ms and the overlay is dismissed at 2700 ms.
+On submit: confetti plays with "Welcome, [Name]!" text, then that text flies to the left-aligned dashboard heading over a blank background. The overlay background stays opaque until the text lands. The flight lasts 2600 ms. When the text lands, it hands off to the dashboard heading and the overlay background goes away. The remaining dashboard elements then appear one by one. The overlay is dismissed at 2700 ms. If Reduce Motion is on, the dashboard elements appear together after the landing.
 Only shown once — never shown again after onboarding is complete
+A normal later launch shows the dashboard immediately, with no celebration and no reveal animation
 
 Dashboard
 

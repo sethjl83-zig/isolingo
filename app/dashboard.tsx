@@ -4,7 +4,7 @@
  * vocab banks shortcut, and a stats summary widget.
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, Pressable, ActivityIndicator, Dimensions, BackHandler, ScrollView, Platform } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, Pressable, ActivityIndicator, Dimensions, BackHandler, ScrollView, Platform, AccessibilityInfo } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 import { LinearGradient } from 'expo-linear-gradient';
@@ -168,8 +168,16 @@ function AccuracyRing({
 // ── Celebration overlay ───────────────────────────────────────────────────────
 // Renders on top of the fully-mounted dashboard when a new user arrives.
 // Phase 1 (0–1500 ms): centred text throbs + seesaws, confetti bursts.
-// Phase 2 (1500–2600 ms): text flies to the heading text, bg fades away.
-// The overlay is dismissed at 2700 ms.
+// Phase 2 (1500–2600 ms): text flies to the heading text over an opaque background.
+// At 2600 ms the flying text hands off to the real heading and the overlay
+// background goes away. Confetti finishes and the overlay unmounts at 2700 ms.
+// The rest of the dashboard then fades in one element at a time.
+
+const REVEAL_STAGGER_MS = 100;
+const REVEAL_DURATION_MS = 280;
+const REVEAL_SLIDE_PX = 10;
+const REVEAL_ITEM_COUNT = 6;
+const REVEAL_TOTAL_MS = REVEAL_STAGGER_MS * (REVEAL_ITEM_COUNT - 1) + REVEAL_DURATION_MS;
 
 const { width: SW, height: SH } = Dimensions.get('window');
 
@@ -252,10 +260,12 @@ interface CelebrationOverlayProps {
   textColor: string;
   bgColor: string;
   welcomeLayout: WelcomeLayout;
+  landed: boolean;
+  onLanded: () => void;
   onComplete: () => void;
 }
 
-function CelebrationOverlay({ name, textColor, bgColor, welcomeLayout, onComplete }: CelebrationOverlayProps) {
+function CelebrationOverlay({ name, textColor, bgColor, welcomeLayout, landed, onLanded, onComplete }: CelebrationOverlayProps) {
   // Pre-compute targets once (props don't change after mount)
   const finalTX = useSharedValue(
     (welcomeLayout.pageX + welcomeLayout.width  / 2) - SW / 2,
@@ -271,17 +281,14 @@ function CelebrationOverlay({ name, textColor, bgColor, welcomeLayout, onComplet
 
   useEffect(() => {
     progress.value = withTiming(1, { duration: 2600, easing: Easing.linear });
-    const t = setTimeout(onComplete, 2700);
-    return () => clearTimeout(t);
+    const land = setTimeout(onLanded, 2600);
+    const done = setTimeout(onComplete, 2700);
+    return () => {
+      clearTimeout(land);
+      clearTimeout(done);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Opaque background during phase 1, fades during phase 2
-  const bgStyle = useAnimatedStyle(() => {
-    const p = progress.value;
-    const opacity = p <= 0.577 ? 1 : Math.max(0, 1 - (p - 0.577) / 0.423);
-    return { opacity };
-  });
 
   // Text: appear → throb+seesaw (phase 1) → fly to banner (phase 2)
   const textStyle = useAnimatedStyle(() => {
@@ -320,31 +327,82 @@ function CelebrationOverlay({ name, textColor, bgColor, welcomeLayout, onComplet
 
   return (
     <>
-      {/* Fading background — blocks dashboard during phase 1, reveals it in phase 2 */}
-      <Animated.View
-        style={[StyleSheet.absoluteFill, { backgroundColor: bgColor }, bgStyle]}
-        pointerEvents="none"
-      />
+      {/* Opaque until the greeting lands, then gone in the same commit as the heading handoff. */}
+      {!landed && (
+        <View
+          style={[StyleSheet.absoluteFill, { backgroundColor: bgColor }]}
+          pointerEvents="none"
+        />
+      )}
 
-      {/* Confetti + text layer — always fully visible, non-interactive */}
+      {/* Confetti stays until 2700 ms. The flying text leaves at landing. */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         {/* Burst origin at screen centre */}
         <View style={celebStyles.confettiOrigin}>
           {CELEB_PIECES.map(p => <CelebConfettiPiece key={p.id} piece={p} />)}
         </View>
 
-        {/* Greeting — centred in screen, then flies to banner */}
-        <View style={celebStyles.center}>
-          <Animated.Text
-            style={[celebStyles.text, { color: textColor }, textStyle]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {`Welcome, ${name}!`}
-          </Animated.Text>
-        </View>
+        {!landed && (
+          <View style={celebStyles.center}>
+            <Animated.Text
+              style={[celebStyles.text, { color: textColor }, textStyle]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {`Welcome, ${name}!`}
+            </Animated.Text>
+          </View>
+        )}
       </View>
     </>
+  );
+}
+
+function DashboardReveal({
+  celebrating,
+  landed,
+  delayMs,
+  reduceMotion,
+  style,
+  children,
+}: {
+  celebrating: boolean;
+  landed: boolean;
+  delayMs: number;
+  reduceMotion: boolean;
+  style?: object;
+  children: React.ReactNode;
+}) {
+  const progress = useSharedValue(celebrating ? 0 : 1);
+
+  useEffect(() => {
+    if (!celebrating) {
+      progress.value = 1;
+      return;
+    }
+    if (!landed) {
+      progress.value = 0;
+      return;
+    }
+    if (reduceMotion) {
+      progress.value = 1;
+      return;
+    }
+    progress.value = withDelay(
+      delayMs,
+      withTiming(1, { duration: REVEAL_DURATION_MS, easing: Easing.out(Easing.cubic) }),
+    );
+  }, [celebrating, landed, delayMs, reduceMotion, progress]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * REVEAL_SLIDE_PX }],
+  }));
+
+  return (
+    <Animated.View style={[style, animStyle]} pointerEvents={celebrating ? 'none' : 'auto'}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -417,9 +475,32 @@ export default function DashboardScreen() {
   // so this runs in the same JS frame as the very first render — zero flash.
   const [celebrationPending] = useState(() => takePendingCelebration());
   const [celebrationActive,  setCelebrationActive] = useState(() => !!celebrationPending);
+  const [celebrationLanded,  setCelebrationLanded] = useState(false);
+  const [celebrationRevealDone, setCelebrationRevealDone] = useState(false);
+  const [celebrationOverlayDone, setCelebrationOverlayDone] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const [userName,           setUserName]          = useState<string | null>(
     () => celebrationPending?.name ?? null,
   );
+
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (active) setReduceMotion(value);
+    });
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+
+  const beginCelebration = useCallback(() => {
+    setCelebrationLanded(false);
+    setCelebrationRevealDone(false);
+    setCelebrationOverlayDone(false);
+    setCelebrationActive(true);
+  }, []);
 
   // For returning users: load name from storage (celebration path already has it).
   // Also handle the edge-case where the app restarted mid-celebration (AsyncStorage backup).
@@ -437,13 +518,39 @@ export default function DashboardScreen() {
       AsyncStorage.getItem(CELEBRATION_PENDING_KEY),
     ]).then(([name, pending]) => {
       if (name) setUserName(name);
-      if (pending) {
+      if (pending && name) {
         AsyncStorage.removeItem(CELEBRATION_PENDING_KEY);
-        setCelebrationActive(true);
+        // The first paint may have measured "Welcome, !" before the stored name
+        // arrived. Clear that so the flight lands on the real heading.
+        setWelcomeLayout(null);
+        beginCelebration();
+      } else if (pending) {
+        AsyncStorage.removeItem(CELEBRATION_PENDING_KEY);
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleCelebrationLanded = useCallback(() => {
+    setCelebrationLanded(true);
+  }, []);
+
+  const handleCelebrationOverlayDone = useCallback(() => {
+    setCelebrationOverlayDone(true);
+  }, []);
+
+  useEffect(() => {
+    if (!celebrationActive || !celebrationLanded) return;
+    const ms = reduceMotion ? 0 : REVEAL_TOTAL_MS;
+    const t = setTimeout(() => setCelebrationRevealDone(true), ms);
+    return () => clearTimeout(t);
+  }, [celebrationActive, celebrationLanded, reduceMotion]);
+
+  useEffect(() => {
+    if (celebrationActive && celebrationLanded && celebrationRevealDone && celebrationOverlayDone) {
+      setCelebrationActive(false);
+    }
+  }, [celebrationActive, celebrationLanded, celebrationRevealDone, celebrationOverlayDone]);
 
   const handleWelcomeMeasure = () => {
     // Measure the heading text itself. The wrapper used to stretch across the
@@ -468,6 +575,14 @@ export default function DashboardScreen() {
       setWelcomeLayout({ pageX, pageY, width: w, height: h });
     });
   };
+
+  useEffect(() => {
+    if (!celebrationActive || celebrationLanded || welcomeLayout || !userName) return;
+    const frame = requestAnimationFrame(() => handleWelcomeMeasure());
+    return () => cancelAnimationFrame(frame);
+    // handleWelcomeMeasure reads the latest refs and welcomeLayout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [celebrationActive, celebrationLanded, welcomeLayout, userName]);
 
   const refreshStats = useCallback(async () => {
     if (!language) return;
@@ -557,7 +672,12 @@ export default function DashboardScreen() {
         keyboardShouldPersistTaps="handled"
       >
 
-      <StartupErrorNotice />
+      <View
+        style={celebrationActive && !celebrationLanded ? styles.celebrationHidden : undefined}
+        pointerEvents={celebrationActive && !celebrationLanded ? 'none' : 'auto'}
+      >
+        <StartupErrorNotice />
+      </View>
 
       {/* ── Welcome header ──────────────────────────────────────────────────── */}
       <View style={styles.welcomeSection}>
@@ -575,116 +695,157 @@ export default function DashboardScreen() {
               style={[
                 styles.welcomeHeading,
                 {
-                  // Hidden while the overlay text is in flight; revealed when overlay unmounts
-                  color: celebrationActive ? 'transparent' : '#25262B',
+                  // Laid out for measurement, invisible until the flying text lands.
+                  opacity: celebrationActive && !celebrationLanded ? 0 : 1,
                 },
               ]}
             >
               {`Welcome, ${userName ?? ''}!`}
             </Text>
           </View>
-          <Text style={styles.studyPrompt}>
+          <Text
+            style={[
+              styles.studyPrompt,
+              { opacity: celebrationActive && !celebrationLanded ? 0 : 1 },
+            ]}
+          >
             What do you want to study?
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.gearBtn}
-          onPress={() => router.push('/settings' as never)}
-          hitSlop={8}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
+        <DashboardReveal
+          celebrating={celebrationActive}
+          landed={celebrationLanded}
+          delayMs={0}
+          reduceMotion={reduceMotion}
         >
-          <Image source={gearIcon} style={styles.gearIcon} accessibilityIgnoresInvertColors />
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.gearBtn}
+            onPress={() => router.push('/settings' as never)}
+            hitSlop={8}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+          >
+            <Image source={gearIcon} style={styles.gearIcon} accessibilityIgnoresInvertColors />
+          </TouchableOpacity>
+        </DashboardReveal>
       </View>
 
       {/* ── Language selector ───────────────────────────────────────────────── */}
-      <TouchableOpacity
-        style={styles.langCard}
-        onPress={() => setLangModalVisible(true)}
-        activeOpacity={0.75}
+      <DashboardReveal
+        celebrating={celebrationActive}
+        landed={celebrationLanded}
+        delayMs={REVEAL_STAGGER_MS}
+        reduceMotion={reduceMotion}
       >
-        <View style={styles.langIconCircle}>
-          <Image
-            source={require('@/assets/images/home/globe.png')}
-            style={styles.globeIcon}
-            accessibilityIgnoresInvertColors
-          />
-        </View>
-        <View style={styles.langTextBlock}>
-          {currentLang ? (
-            <>
-              <Text style={styles.langCaption}>Select Language</Text>
+        <TouchableOpacity
+          style={styles.langCard}
+          onPress={() => setLangModalVisible(true)}
+          activeOpacity={0.75}
+        >
+          <View style={styles.langIconCircle}>
+            <Image
+              source={require('@/assets/images/home/globe.png')}
+              style={styles.globeIcon}
+              accessibilityIgnoresInvertColors
+            />
+          </View>
+          <View style={styles.langTextBlock}>
+            {currentLang ? (
+              <>
+                <Text style={styles.langCaption}>Select Language</Text>
+                <View style={styles.langCardText}>
+                  <Text style={styles.langName}>{currentLang.label}</Text>
+                  <Image source={require('@/assets/images/home/lang-chevron.png')} style={styles.langChevron} />
+                </View>
+              </>
+            ) : (
               <View style={styles.langCardText}>
-                <Text style={styles.langName}>{currentLang.label}</Text>
+                <Text style={styles.langCaption}>Select Language</Text>
                 <Image source={require('@/assets/images/home/lang-chevron.png')} style={styles.langChevron} />
               </View>
-            </>
-          ) : (
-            <View style={styles.langCardText}>
-              <Text style={styles.langCaption}>Select Language</Text>
-              <Image source={require('@/assets/images/home/lang-chevron.png')} style={styles.langChevron} />
-            </View>
-          )}
-        </View>
-        <View style={styles.langFlagWell}>
-          {currentLang ? (
-            <Image source={FLAG_IMAGES[currentLang.id]} style={styles.langFlag} />
-          ) : null}
-        </View>
-      </TouchableOpacity>
+            )}
+          </View>
+          <View style={styles.langFlagWell}>
+            {currentLang ? (
+              <Image source={FLAG_IMAGES[currentLang.id]} style={styles.langFlag} />
+            ) : null}
+          </View>
+        </TouchableOpacity>
+      </DashboardReveal>
 
       {/* ── Study mode cards ────────────────────────────────────────────────── */}
       <View style={styles.modeRow}>
 
-        <TouchableOpacity
-          style={styles.modeCard}
-          onPress={() => handleStudyModePress('general_vocab')}
-          activeOpacity={0.82}
+        <DashboardReveal
+          celebrating={celebrationActive}
+          landed={celebrationLanded}
+          delayMs={REVEAL_STAGGER_MS * 2}
+          reduceMotion={reduceMotion}
+          style={styles.modeCardSlot}
         >
-          <View style={styles.modeCardBody}>
-            <View style={styles.modeCardMain}>
-              <View style={styles.modeIconCircle}>
-                <Image source={require('@/assets/images/home/vocab-book.png')} style={styles.modeBookIcon} />
+          <TouchableOpacity
+            style={styles.modeCard}
+            onPress={() => handleStudyModePress('general_vocab')}
+            activeOpacity={0.82}
+          >
+            <View style={styles.modeCardBody}>
+              <View style={styles.modeCardMain}>
+                <View style={styles.modeIconCircle}>
+                  <Image source={require('@/assets/images/home/vocab-book.png')} style={styles.modeBookIcon} />
+                </View>
+                <View style={styles.modeCardText}>
+                  <Text style={styles.modeCardLabel} maxFontSizeMultiplier={1.2}>
+                    General Vocabulary
+                  </Text>
+                  <Text style={styles.modeCardDesc}>
+                    Standard vocabulary practice
+                  </Text>
+                </View>
               </View>
-              <View style={styles.modeCardText}>
-                <Text style={styles.modeCardLabel} maxFontSizeMultiplier={1.2}>
-                  General Vocabulary
-                </Text>
-                <Text style={styles.modeCardDesc}>
-                  Standard vocabulary practice
-                </Text>
-              </View>
+              <Image source={require('@/assets/images/home/card-arrow.png')} style={styles.cardArrow} />
             </View>
-            <Image source={require('@/assets/images/home/card-arrow.png')} style={styles.cardArrow} />
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        </DashboardReveal>
 
-        <TouchableOpacity
-          style={styles.modeCard}
-          onPress={() => handleStudyModePress('gender')}
-          activeOpacity={0.82}
+        <DashboardReveal
+          celebrating={celebrationActive}
+          landed={celebrationLanded}
+          delayMs={REVEAL_STAGGER_MS * 3}
+          reduceMotion={reduceMotion}
+          style={styles.modeCardSlot}
         >
-          <View style={styles.modeCardBody}>
-            <View style={styles.modeCardMain}>
-              <View style={styles.modeIconCircle}>
-                <GenderModeIcon language={language} size={30} />
+          <TouchableOpacity
+            style={styles.modeCard}
+            onPress={() => handleStudyModePress('gender')}
+            activeOpacity={0.82}
+          >
+            <View style={styles.modeCardBody}>
+              <View style={styles.modeCardMain}>
+                <View style={styles.modeIconCircle}>
+                  <GenderModeIcon language={language} size={30} />
+                </View>
+                <View style={styles.modeCardText}>
+                  <Text style={styles.modeCardLabel} maxFontSizeMultiplier={1.2}>Gender</Text>
+                  <Text style={styles.modeCardDesc}>
+                    Focus on noun gender
+                  </Text>
+                </View>
               </View>
-              <View style={styles.modeCardText}>
-                <Text style={styles.modeCardLabel} maxFontSizeMultiplier={1.2}>Gender</Text>
-                <Text style={styles.modeCardDesc}>
-                  Focus on noun gender
-                </Text>
-              </View>
+              <Image source={require('@/assets/images/home/card-arrow.png')} style={styles.cardArrow} />
             </View>
-            <Image source={require('@/assets/images/home/card-arrow.png')} style={styles.cardArrow} />
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        </DashboardReveal>
 
       </View>
 
       {/* ── Stats widget ─────────────────────────────────────────────────────── */}
+      <DashboardReveal
+        celebrating={celebrationActive}
+        landed={celebrationLanded}
+        delayMs={REVEAL_STAGGER_MS * 4}
+        reduceMotion={reduceMotion}
+      >
       <View style={styles.statsShadow}>
         <TouchableOpacity
           style={styles.statsCard}
@@ -775,26 +936,34 @@ export default function DashboardScreen() {
           </View>
         </TouchableOpacity>
       </View>
+      </DashboardReveal>
 
       {/* ── My Vocabulary ────────────────────────────────────────────────────── */}
-      <TouchableOpacity
-        style={styles.vocabBankBtn}
-        onPress={() => {
-          if (!state.languageSelected) {
-            setSheet({
-              title: 'No language selected',
-              message: 'Please select a language from the dropdown first.',
-              buttons: [{ label: 'OK' }],
-            });
-            return;
-          }
-          router.push('/my-lists' as never);
-        }}
-        activeOpacity={0.8}
+      <DashboardReveal
+        celebrating={celebrationActive}
+        landed={celebrationLanded}
+        delayMs={REVEAL_STAGGER_MS * 5}
+        reduceMotion={reduceMotion}
       >
-        <Image source={require('@/assets/images/home/my-vocab-book.png')} style={styles.myVocabIcon} />
-        <Text style={styles.vocabBankLabel}>My Vocabulary</Text>
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.vocabBankBtn}
+          onPress={() => {
+            if (!state.languageSelected) {
+              setSheet({
+                title: 'No language selected',
+                message: 'Please select a language from the dropdown first.',
+                buttons: [{ label: 'OK' }],
+              });
+              return;
+            }
+            router.push('/my-lists' as never);
+          }}
+          activeOpacity={0.8}
+        >
+          <Image source={require('@/assets/images/home/my-vocab-book.png')} style={styles.myVocabIcon} />
+          <Text style={styles.vocabBankLabel}>My Vocabulary</Text>
+        </TouchableOpacity>
+      </DashboardReveal>
 
       </ScrollView>
 
@@ -832,22 +1001,28 @@ export default function DashboardScreen() {
       </SheetHost>
 
       {/* ── Celebration overlay (new-user first launch) ──────────────────────── */}
+      {/* Touch shield stays until the reveal finishes, then unmounts with the celebration. */}
+      {celebrationActive && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="auto" collapsable={false} />
+      )}
       {/* Blocking placeholder: keeps the dashboard hidden while we wait for the
           welcome banner's layout measurement to complete. */}
-      {celebrationActive && !welcomeLayout && (
+      {celebrationActive && !celebrationLanded && !welcomeLayout && (
         <View
           style={[StyleSheet.absoluteFill, { backgroundColor: palette.background }]}
           pointerEvents="none"
         />
       )}
 
-      {celebrationActive && welcomeLayout && userName && (
+      {celebrationActive && !celebrationOverlayDone && welcomeLayout && userName && (
         <CelebrationOverlay
           name={userName}
           textColor={palette.text}
           bgColor={palette.background}
           welcomeLayout={welcomeLayout}
-          onComplete={() => setCelebrationActive(false)}
+          landed={celebrationLanded}
+          onLanded={handleCelebrationLanded}
+          onComplete={handleCelebrationOverlayDone}
         />
       )}
 
@@ -967,6 +1142,13 @@ const styles = StyleSheet.create({
 
   // Study mode cards
   modeRow: { flexDirection: 'row', gap: 11 },
+  modeCardSlot: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 175,
+    maxWidth: 175,
+  },
+  celebrationHidden: { opacity: 0 },
   modeCard: {
     flexGrow: 1,
     flexShrink: 1,

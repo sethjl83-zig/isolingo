@@ -47,6 +47,7 @@ Every session: read this first, update it before you finish.
 - Vocab Bank Manager: version 2 (slider layout)
 
 ## Session log
+- 2027-01-01: The first-launch celebration now keeps a blank background until "Welcome, [Name]!" lands on the dashboard heading, then the heading takes over and the rest of the dashboard fades in one element at a time. A normal launch still shows the dashboard immediately. Next: phone check of that first-launch sequence on iOS and Android, including a long name and Reduce Motion.
 - 2026-12-29: The welcome greeting now lands on the dashboard heading text. Android study buttons stay above the Production keyboard, and Android no longer draws gray frames on translucent elevated controls. The Add Word freeze on Android was investigated and not changed.
 - 2026-12-25: The Dashboard accuracy ring fill now follows the percentage, starting at the top and growing clockwise, and a language with no answers shows an empty ring with a dash.
 - 2026-12-25: EAS Update is configured so a later JavaScript-only fix can reach a build made after this change, with runtime version following app version 1.0.0 and the production profile on channel production.
